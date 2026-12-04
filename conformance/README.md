@@ -13,10 +13,10 @@ The requirements live in [CONFORMANCE.md](https://github.com/decentralized-ident
 - **L2 - full session**: handshake, nonce and skew rules, detached proofs over request/response hashes.
 - **L3 - full delegation**: delegation chains, attenuation invariants, revocation.
 
-The measurement instrument is the published vector suite: suite `1.2.0`, 49 vectors across nine categories, pinned by vector-set hash
+The measurement instrument is the published vector suite: suite `1.13.0`, 208 vectors across nine categories, pinned by vector-set hash
 
 ```text
-sha256:8184227c315ce5f322652d827d070ee510bcb12576aef7471521d67a04b064c6
+sha256:e43d1dda1b429c4d08f5f376d6a0ee3952fed53af855978d6dd278145f571633
 ```
 
 The hash recipe and the per-release pin live in [`starter/scripts/fetch-suite.mjs`](./starter/scripts/fetch-suite.mjs), which verifies the fetched bytes against it and fails loudly on drift.
@@ -25,7 +25,7 @@ The signed per-release suite manifest (the durable home for that pin) is publish
 ## The claim flow
 
 1. **Run the suite.**
-   Wire your implementation to the 49 vectors and produce a `report.json`.
+   Wire your implementation to the 208 vectors and produce a `report.json`.
    The [starter](./starter/) automates fetch, hash-verify, run, and report through either door: the TypeScript adapter, or bring-your-own-harness in any language.
 2. **Submit the claim.**
    `npm run claim` merges your report, package metadata, git commit, and the verified suite pin into a `claim.json`.
