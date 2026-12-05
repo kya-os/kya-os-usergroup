@@ -35,6 +35,7 @@ import type {
   EntityCardInput,
   NegotiationInput,
   SignedProofInput,
+  SignedProofKeyInput,
   StatusListInput,
 } from '../suite/types.js';
 
@@ -62,8 +63,16 @@ export class StarterAdapter implements ConformanceAdapter {
    * and skew `input.skewSeconds`, then verifies `input.proof` (a `{ jws, meta }`
    * DetachedProof) against `input.publicKeyJwk` - signature, nonce, and
    * timestamp-skew checks together decide accept/reject.
+   * Two other input shapes arrive here too. A `SignedProofKeyInput` carries
+   * `input.didDocuments` instead of a key: take the key only from the signer's
+   * DID document, by `input.keyId` under `assertionMethod`, or its first
+   * assertion entry when `keyId` is absent. When `input.expected` carries
+   * `delegationChain` / `outcome`, the proof must bind that chain's digest and
+   * state that outcome; when it carries `presentedDelegation`, the proof is a
+   * holder's request proof and must name that credential (see the comments in
+   * suite/types.ts).
    */
-  async verifySignedProof(input: SignedProofInput): Promise<AdapterResult> {
+  async verifySignedProof(input: SignedProofInput | SignedProofKeyInput): Promise<AdapterResult> {
     throw new NotImplementedError('verifySignedProof');
   }
 
@@ -73,6 +82,8 @@ export class StarterAdapter implements ConformanceAdapter {
    * each credential's signature, and validates the chain (issuer/subject
    * continuity, audience must include `input.serverDid`), supplying
    * `input.ancestors` root-to-parent when the leaf is a re-delegation.
+   * `input.leaf` is either a credential object or a compact VC-JWT string
+   * whose `vc` claim is the credential; a VC-JWT leaf is verified as that JWT.
    * Status checking is deliberately out of scope here (see verifyStatusList).
    */
   async verifyDelegationChain(input: DelegationChainInput): Promise<AdapterResult> {
@@ -80,12 +91,18 @@ export class StarterAdapter implements ConformanceAdapter {
   }
 
   /**
-   * TODO: verify a credential's StatusList2021 revocation status.
-   * Reference: looks up the signed StatusList2021Credential from
-   * `input.statusLists` by the credentialStatus's `statusListCredential` id,
-   * decodes the encoded bitstring, checks the bit at `statusListIndex`, and
-   * verifies the credential itself (signature via `input.didDocuments`).
-   * A set bit means revoked, which means reject.
+   * TODO: verify a credential's status-list revocation status.
+   * Reference: looks up the signed list (a StatusList2021Credential, or a
+   * BitstringStatusListCredential for a `BitstringStatusListEntry`) in
+   * `input.statusLists` by the entry's `statusListCredential` URL. Before it
+   * reads any bit, the list must be one SPEC.md 6.6 accepts for the
+   * credential (its `issuer`, its `statusPurpose`, and an `id` equal to that
+   * URL, held to `input.trustedRootIssuer`, `input.trustedRootStatusList` and
+   * `input.statusListIssuers` when present), its own proof must verify like a
+   * delegation credential's, and the list must be inside the validity window
+   * it states. Then it decodes the bitstring, checks the bit at
+   * `statusListIndex`, and verifies the credential itself (signature via
+   * `input.didDocuments`). A set bit means revoked, which means reject.
    */
   async verifyStatusList(input: StatusListInput): Promise<AdapterResult> {
     throw new NotImplementedError('verifyStatusList');
