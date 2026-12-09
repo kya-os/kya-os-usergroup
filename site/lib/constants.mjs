@@ -44,12 +44,13 @@ export const DEMO_MCP_URL = "https://demo-mcp.kya-os.ai/mcp";
 // then - conformance/starter exists only on the feature branch).
 export const STARTER_URL = "https://github.com/kya-os/conformance-starter";
 export const SUITE = {
-  version: "1.2.0",
-  vectors: 49,
-  // The nine vector files conformance/SUITE-MANIFEST.json pins, one
-  // category each (conformance/README.md: "49 vectors across nine categories").
+  version: "1.13.0",
+  vectors: 208,
+  // The nine categories of the 16 vector files conformance/SUITE-MANIFEST.json
+  // pins; a category can span several files (conformance/README.md: "208
+  // vectors across nine categories").
   categories: 9,
-  vectorSetHash: "sha256:8184227c315ce5f322652d827d070ee510bcb12576aef7471521d67a04b064c6",
+  vectorSetHash: "sha256:e43d1dda1b429c4d08f5f376d6a0ee3952fed53af855978d6dd278145f571633",
 };
 
 
