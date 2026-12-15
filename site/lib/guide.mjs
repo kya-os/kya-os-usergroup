@@ -10,7 +10,8 @@ export function guideHeader() {
   return `<header class="guide">
     <div class="eyebrow">KYA-OS Builders</div>
     <h1>Conformance<span>.</span></h1>
-    <p>A vector is a test case with an expected result. Start with ${catalog.coreVectorCount} Core cases to check what your verifier accepts and what it rejects.</p>
+    <p>A vector is a test case with an expected result.</p>
+    <p>Start with ${catalog.coreVectorCount} Core cases to check what your verifier accepts and what it rejects.</p>
     <div class="after-run"><a href="#vectors">Browse vectors</a><a href="#adapter">Test your code</a><a href="#how-verification-works">Submit a claim</a><a href="#implementations">See results</a></div>
   </header>`;
 }
@@ -22,7 +23,7 @@ export function explorer() {
     <p id="fallback">Read the <a href="${source}/conformance/core-tier.json">Core ID list</a> or <a href="/conformance/vectors.json">download the complete index</a>.</p>
     <div id="catalog" hidden>
       <div class="filters">
-        <input type="search" id="query" aria-label="Find a vector" placeholder="Search vectors, e.g. tampered signature" />
+        <input type="search" id="query" aria-label="Find a vector" placeholder="Search vectors by ID or behavior" />
         ${selectField("tier", "Filter by test scope", tierOptions())}
         ${selectField("category", "Filter by category", '<option value="">All categories</option>')}
         <button id="reset" type="button">Reset</button>
@@ -39,13 +40,13 @@ export function explorer() {
 
 export function adapter() {
   return `<section class="more" id="adapter">
-    <h2>Test your own implementation</h2>
+    <h2>Test your own&nbsp;implementation</h2>
     <p class="intro">First, get the reference results for <a href="/conformance/?tier=core&amp;category=did-key-resolution#vectors">three Core cases</a>. Run this from the DIF repository root.</p>
     <pre class="one-line">pnpm run conformance --tier core --category did-key-resolution</pre>
     <p class="intro">Your code should resolve the valid Ed25519 key and reject the malformed key and the wrong DID method. Compare your results with the reference run.</p>
     <details class="fold">
       <summary>Try your own TypeScript resolver</summary>
-      <p>In <code>my-resolver.ts</code>, export a function named <code>acceptsDidKey</code> that calls your resolver. Return <code>true</code> for a usable Ed25519 key and <code>false</code> for rejected input. Save the following as <code>check-key.ts</code> beside it at the repository root.</p>
+      <p>In <code>my-resolver.ts</code>, export a function named <code>acceptsDidKey</code> that calls your resolver. Return <code>true</code> for a usable Ed25519 key and <code>false</code> for rejected input. Save the following as <code>check-key.ts</code> beside it at the repository&nbsp;root.</p>
       <div class="code-wrap has-copy">
         <pre class="code-block" data-snippet="${CHECK_KEY.id}">${esc(CHECK_KEY.text)}</pre>
         <pre id="${CHECK_KEY.id}" hidden>${esc(CHECK_KEY.text)}</pre>

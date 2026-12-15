@@ -62,7 +62,7 @@ const TIERS = [
     title: "the console (your own issuer, testnet)",
     lines: [
       "One-time setup, then the show: <code>cp .env.example .env.local</code>, then <code>npm run gen:accounts</code>, <code>npm run create:did</code>, <code>npm run publish:statuslist</code>, <code>npm run issue:delegation</code>, <code>npm run serve</code>.",
-      "In the console: <code>[1]</code> send, <code>[2]</code> over-cap, <code>[5]</code> theft, <code>[3]</code> revoke, <code>[4]</code> retry. Presenter mode is <code>P</code>, high-contrast is <code>C</code>.",
+      "In the console: <code>[1]</code> send, <code>[2]</code> over-cap, <code>[5]</code> theft, <code>[3]</code> revoke, <code>[4]</code> retry. Presenter mode is <code>P</code>, high-contrast is&nbsp;<code>C</code>.",
     ],
   },
   {
@@ -199,7 +199,7 @@ function authzRow() {
 const RECIPES = [
   {
     title: "gated MCP tools",
-    body: "Human consent before the tool ever runs. An agent that calls <code>checkout</code> without a delegation credential gets back a <code>needs_authorization</code> response with a consent URL; the human approves, a scoped credential is issued, and the agent retries, now authorized. Consent is signed, not assumed.",
+    body: "Human consent before the tool ever runs. An agent that calls <code>checkout</code> without a delegation credential gets back a <code>needs_authorization</code> response with a consent URL; the human approves, a scoped credential is issued, and the agent retries, now authorized. Consent is signed, not&nbsp;assumed.",
     target: "A checkout, transfer, or delete tool an agent may only run after a person says yes.",
     refs: [
       ["wrapWithDelegation, from @kya-os/mcp", CONSENT_GUIDE_URL],
@@ -228,7 +228,7 @@ const RECIPES = [
   {
     title: "directories that verify",
     body: "Agent registries that carry proof posture in their listings. The walkthrough builds a card, resolves it, and verifies it, showing that <code>verifyCard</code> recomputes the conformance level from evidence and ignores whatever the card claims about itself.",
-    target: "A registry or marketplace that lists agents and wants the row to say what was verified, not what was self-described.",
+    target: "A registry or marketplace that lists agents and wants the row to say what was verified, not what was\u00a0self-described.",
     refs: [
       ["@kya-os/mcp/card", source("src/card/index.ts")],
       ["examples/entity-card/walkthrough.ts", example("entity-card/walkthrough.ts")],
@@ -238,7 +238,7 @@ const RECIPES = [
   },
   {
     title: "audit-ready agents",
-    body: "Detached proofs establish origin; the audit service composes them with the full authorization lifecycle into an atomically ordered, signed ledger. <code>AuditCheckpointBuilder</code> derives an RFC 9162 tree over entry digests, signs an immutable checkpoint, and produces and verifies inclusion and consistency proofs. Evidence for audit, incident-response, and regulatory-control workflows; it does not itself make an application compliant.",
+    body: "Detached proofs establish origin; the audit service composes them with the full authorization lifecycle into an atomically ordered, signed ledger. <code>AuditCheckpointBuilder</code> derives an RFC 9162 tree over entry digests, signs an immutable checkpoint, and produces and verifies inclusion and consistency proofs. Evidence for audit, incident-response, and regulatory-control workflows; it does not itself make an application&nbsp;compliant.",
     target: "An agent whose every tool call must be replayable later, offline, from signed evidence rather than log files.",
     refs: [
       ["@kya-os/mcp/audit", source("src/audit/index.ts")],
@@ -250,7 +250,7 @@ const RECIPES = [
   },
   {
     title: "one card, every registry",
-    body: "One canonical Entity Card, projected onto every rail the ecosystem already indexes: <code>toServerCardMeta</code> (MCP server.json <code>_meta</code>), <code>toCatalogEntry</code> (the catalog index row, by-ref), <code>toA2AExtension</code> (an A2A AgentCard extension, <code>required: false</code>), <code>toAgentFacts</code> (NANDA AgentFacts JSON-LD). Pure, deterministic projections, each pointing back at the same <code>card.json</code> on the did:web document.",
+    body: "One canonical Entity Card, projected onto every rail the ecosystem already indexes: <code>toServerCardMeta</code> (MCP server.json <code>_meta</code>), <code>toCatalogEntry</code> (the catalog index row, by-ref), <code>toA2AExtension</code> (an A2A AgentCard extension, <code>required: false</code>), <code>toAgentFacts</code> (NANDA AgentFacts JSON-LD). Pure, deterministic projections, each pointing back at the same <code>card.json</code> on the did:web&nbsp;document.",
     target: "An agent that has to show up in MCP server.json, an A2A AgentCard, and NANDA AgentFacts from one source of truth.",
     refs: [
       ["@kya-os/mcp/card", source("src/card/index.ts")],
@@ -263,7 +263,7 @@ const RECIPES = [
   },
   {
     title: "revocable everything",
-    body: "From the revocation seam itself: &ldquo;FAIL-CLOSED is the invariant: an unreachable status list, a malformed credential, a mismatched <code>statusPurpose</code>, or an out-of-range index all resolve to <code>{ revoked: true }</code>. The absence of proof-of-liveness is treated as revoked, never as &lsquo;probably fine&rsquo;.&rdquo; On-chain, <code>CheqdStatusListResolver</code> pins the issuer, verifies the list's own signature against the on-chain DID document, and throws on anything unprovable.",
+    body: "From the revocation seam itself: &ldquo;FAIL-CLOSED is the invariant: an unreachable status list, a malformed credential, a mismatched <code>statusPurpose</code>, or an out-of-range index all resolve to <code>{ revoked: true }</code>. The absence of proof-of-liveness is treated as revoked, never as &lsquo;probably fine&rsquo;.&rdquo; On-chain, <code>CheqdStatusListResolver</code> pins the issuer, verifies the list's own signature against the on-chain DID document, and throws on anything&nbsp;unprovable.",
     target: "Any credential an operator must be able to withdraw: a delegation, a card attestation, an agent's spending authority.",
     refs: [
       ["src/card/revocation.ts", source("src/card/revocation.ts")],
@@ -277,11 +277,11 @@ const RECIPES = [
 ];
 
 function recipeCard({ title, body, target, refs, tags, path, also, wide, authz }) {
-  const secondary = also ? `\n          <a class="pc-link quiet" href="${esc(also[1])}">${esc(also[0])} -&gt;</a>` : "";
+  const secondary = also ? `\n          <a class="pc-link quiet" href="${esc(also[1])}">${esc(also[0])}&nbsp;-&gt;</a>` : "";
   const copy = `<div class="pc-title t-static">${esc(title)}</div>
         <p>${body}</p>
         <p class="recipe-kv"><strong>Target</strong> ${esc(target)}</p>
-        <p class="recipe-kv"><strong>Reference</strong> ${refs.map(([label, href]) => ref(label, href)).join(" &middot; ")}</p>
+        <p class="recipe-kv"><strong>Reference</strong> ${refs.map(([label, href]) => ref(label, href)).join("")}</p>
         <div class="tag-row">${tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>
         <div class="dlinks pc-actions">
           <a class="btn-solid" href="${example(path)}">Open the example -&gt;</a>${secondary}
@@ -304,7 +304,7 @@ export function sectionsUseCases() {
     <p class="section-lede">Patterns the primitives were designed for. Each names a target, the runnable example in the reference repository that demonstrates it, and the file or npm subpath it comes from. No listed builder ships one yet - every recipe is a chance to <a href="/builders/#build-entry">be the first</a>.</p>
     <div class="dlinks next-strip recipes-try">
       <span class="next-label">before you build:</span>
-      <a href="${PLAYGROUND_PROOF_URL}">Try a signed request against the demo server -&gt;</a>
+      <a href="${PLAYGROUND_PROOF_URL}">Try a signed request against the demo server&nbsp;-&gt;</a>
     </div>
     <div class="grid-3">
 ${RECIPES.map(recipeCard).join("\n")}

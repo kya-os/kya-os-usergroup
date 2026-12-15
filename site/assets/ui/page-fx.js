@@ -80,7 +80,7 @@ export class Title {
 // original letters so proportional characters cannot move neighboring links.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const forcedColors = matchMedia("(forced-colors: active)");
-const symbols = "!<>-_/[]{}=+*^?#";
+const symbols = "!<>-_\\/[]{}=+*^?#";
 
 function scrambleOnHover(label) {
   const link = label.parentElement;
@@ -105,19 +105,22 @@ function scrambleOnHover(label) {
       range.setEnd(text, i + 1);
       const slot = document.createElement("span");
       slot.setAttribute("aria-hidden", "true");
-      slot.style.left = `${range.getBoundingClientRect().left - origin}px`;
-      return slot;
+      const { left, width } = range.getBoundingClientRect();
+      slot.style.left = `${left - origin}px`;
+      slot.style.width = `${width}px`;
+      // Keep punctuation within the original advance, especially on i and l.
+      return { slot, letter, pool: width < 6 ? "![]/" : symbols };
     });
-    label.append(...slots);
+    label.append(...slots.map(({ slot }) => slot));
     label.classList.add("glitching");
     let frame = 0;
     function draw() {
-      if (frame === 3 || reducedMotion.matches) return restore();
-      slots.forEach((slot, i) => {
-        const noise = letters[i] !== " " && i % 3 === frame;
-        slot.dataset.glyph = noise ? symbols[Math.floor(Math.random() * symbols.length)] : letters[i];
-        slot.classList.toggle("noise", noise);
-      });
+      if (frame === 3 || reducedMotion.matches || forcedColors.matches) return restore();
+      // Match kya-os.org's three brief, randomized scrambles.
+      for (const { slot, letter, pool } of slots) {
+        slot.dataset.glyph = letter !== " " && Math.random() > 0.5
+          ? pool[Math.floor(Math.random() * pool.length)] : letter;
+      }
       frame++;
       timer = setTimeout(draw, 50);
     }

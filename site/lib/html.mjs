@@ -197,7 +197,7 @@ export function render404Html() {
   </header>
   <section class="fx fxd-15">
     <p class="nf-back"><a href="/">&lt;- back to the overview</a></p>
-    <p class="nf-pages">${NAV_PAGES.map(([href]) => `<a href="${href}">${href}</a>`).join(" &middot; ")}</p>
+    <p class="nf-pages">${NAV_PAGES.map(([href]) => `<a href="${href}">${href}</a>`).join("")}</p>
   </section>`;
   return pageShell({
     title: `Not found · ${TITLE}`,

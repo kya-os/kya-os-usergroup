@@ -12,6 +12,7 @@ import { ENTRY_TEMPLATE, REPO_URL, SUITE, STARTER_URL } from "../../site/lib/con
 import { catalog, commands } from "../../site/lib/suite.mjs";
 import { coverageBreakdown, quickstart } from "../../site/lib/quickstart.mjs";
 import { sectionDirectory } from "../../site/lib/sections.mjs";
+import { guideHeader } from "../../site/lib/guide.mjs";
 import { signatureDemo } from "../../site/lib/home-sections.mjs";
 
 test("the explorer and registry use the same reviewed DIF release", () => {
@@ -26,6 +27,12 @@ test("the explorer and registry use the same reviewed DIF release", () => {
   assert.equal(SUITE.coreVectorSetHash, catalog.coreVectorSetHash);
   assert.equal(SUITE.vectorSetHash, catalog.vectorSetHash);
   assert.ok(quickstart().includes(`Suite ${catalog.suiteVersion}`));
+});
+
+test("the vector definition stands apart from the current Core count", () => {
+  const paragraphs = [...guideHeader().matchAll(/<p>(.*?)<\/p>/g)].map(([, text]) => text);
+  assert.equal(paragraphs[0], "A vector is a test case with an expected result.");
+  assert.ok(paragraphs[1].startsWith(`Start with ${catalog.coreVectorCount} Core cases`));
 });
 
 test("all normative cases have an ID, a decision, one tier and an exact source line", () => {

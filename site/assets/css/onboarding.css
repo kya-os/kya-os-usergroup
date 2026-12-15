@@ -11,13 +11,15 @@ h2{font-size:clamp(25px,2.4vw,34px);line-height:1.22;margin:0;letter-spacing:-.0
 .eyebrow{display:flex;align-items:center;gap:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--signal);margin-bottom:22px}
 .eyebrow::before{content:"";height:1px;width:26px;background:currentColor}
 .welcome p,.guide p{color:var(--ink-dim);font-size:18px;line-height:1.65;max-width:480px}
-.guide p{max-width:740px}
+.guide p{max-width:740px;text-wrap:balance}
 .guide+.quick{margin-top:40px}
 .actions,.after-run{display:flex;gap:16px 28px;align-items:center;flex-wrap:wrap;margin-top:29px;font-size:15px;font-weight:550}
 .after-run{margin-top:22px;font-size:14px}
-.actions .primary{border-radius:6px;padding:13px 20px;background:var(--signal);color:var(--canvas);display:flex;gap:18px;align-items:center}
-.actions .primary:hover{color:var(--canvas);background:color-mix(in srgb,var(--signal),var(--ink-bright) 20%)}
-.actions .primary span{font-size:19px;line-height:1}
+.actions a{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0;background-image:none}
+.actions .primary{border-radius:8px;padding:0 18px;gap:16px;background:var(--accent);color:var(--on-accent);transition:background-color .15s ease}
+.actions .primary:hover{background:var(--accent-hover)}
+.actions .primary .action-arrow{transform:rotate(90deg)}
+.actions a:not(.primary):hover{color:var(--ink-bright)}
 .guide h1{font-size:clamp(34px,5vw,62px)}
 
 /* The same proof with one altered signature byte. */
@@ -44,6 +46,10 @@ main button:hover{color:var(--ink-bright)}
 .reading b{color:var(--trace)}
 .reading a,.section-head a{color:var(--ink-dim);font-size:14px;white-space:nowrap}
 
+/* Give short instructions a balanced last line without reflowing code samples. */
+:is(.intro,.benefits>div,.fold>summary,.fold p,a.fold,.inventory li a,.iclaim summary){text-wrap:balance}
+.path li>div,#results a>span:first-child{text-wrap:pretty}
+
 /* Scope selector and copyable shell commands. */
 .quick,.explorer,.more{border-top:1px solid var(--line-quiet);padding-top:38px}
 .intro,.fold p{font-size:16px;line-height:1.7;color:var(--ink-dim);margin:10px 0 22px;max-width:850px}
@@ -55,7 +61,7 @@ main button:hover{color:var(--ink-bright)}
 .scope input{width:15px;height:15px;accent-color:var(--signal);flex:none}
 .scope:hover{border-color:var(--ink-muted)}
 .scope strong{font-weight:550;font-size:17px;color:var(--ink-bright)}
-.scope small{color:color-mix(in srgb,var(--ink-dim) 76%,var(--ink));display:block;font-size:14px;line-height:1.45;margin-top:2px}
+.scope small{text-wrap:balance;color:color-mix(in srgb,var(--ink-dim) 76%,var(--ink));display:block;font-size:14px;line-height:1.45;margin-top:2px}
 .qty{margin-left:auto;font-size:18px;color:var(--ink-dim)}
 .scope:has(:checked) .qty{color:var(--signal)}
 .terminal{display:none;min-width:0;flex-direction:column;border-radius:10px}
@@ -80,7 +86,7 @@ main button:hover{color:var(--ink-bright)}
 .inventory>summary{font-size:16px;padding:16px 0}
 .inventory ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;max-width:850px;list-style:none;margin:8px 0 20px}
 .inventory li a{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
-.inventory li span{font:13px/1.5 var(--font-mono);color:var(--ink-dim)}
+.inventory li span{flex:none;font:13px/1.5 var(--font-mono);color:var(--ink-dim)}
 .benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;color:var(--ink-dim);font-size:15px;line-height:1.6;margin-block:25px}
 .benefits strong{display:block;font-weight:550;color:var(--ink-bright);margin-bottom:6px}
 @supports not selector(:has(*)){.scopes{display:none}.start-grid{display:block}.terminal{display:flex;margin-top:16px}}
@@ -174,8 +180,16 @@ main button:hover{color:var(--ink-bright)}
   .scope{padding:14px 16px}
   .section-head{flex-wrap:wrap}
 }
-@media (max-width:550px){
+@media (max-width:620px){
   .inventory ul{grid-template-columns:1fr}
+  .after-run{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .after-run a{display:inline-flex;align-items:center;gap:5px;width:fit-content;text-wrap:balance}
+  .quick .after-run{display:flex;flex-direction:column;align-items:flex-start}
+}
+@media (max-width:550px){
+  #results a{flex-direction:column;align-items:stretch;gap:8px}
+  .decision{display:flex;align-items:baseline;gap:10px;text-align:start}
+  .decision small{margin:0;font-size:inherit}
   main{padding-top:102px}
   .welcome h1{font-size:clamp(35px,10.8vw,55px)}
   .welcome p,.guide p{font-size:16px}
@@ -184,11 +198,12 @@ main button:hover{color:var(--ink-bright)}
   .switch button{padding:6px 9px}
   .reading a,.reading code{font-size:11px}
   .actions{gap:14px;font-size:14px;margin-top:22px}
-  .actions .primary{padding:12px 14px;gap:10px}
+  .actions .primary{padding:0 14px;gap:10px}
   main>section{margin-top:42px}
   .quick,.explorer,.more{padding-top:26px}
   .intro,.fold p{font-size:15px}
   .section-head{gap:8px}
+  .guide~.quick h2{font-size:clamp(21px,6vw,25px)}
   .guide h1{font-size:clamp(34px,10.5vw,47px)}
   .scope small{font-size:13px}
   .terminal pre{padding:16px 12px;font-size:12px}
@@ -202,4 +217,9 @@ main button:hover{color:var(--ink-bright)}
   .decision{font-size:12px}
   #results a{font-size:14px}
   .fold>summary,a.fold{font-size:16px}
+}
+@media (max-width:370px){
+  .actions{flex-direction:column;align-items:stretch;gap:4px}
+  .actions a{justify-content:center}
+  .after-run{font-size:14px}
 }

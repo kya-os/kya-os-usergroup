@@ -59,10 +59,10 @@ export function quickstart(home = false) {
   };
   return `<section class="quick" id="quickstart" aria-labelledby="run-heading">
     <div class="section-head">
-      <h2 id="run-heading">${home ? "Conformance quickstart" : "Run the reference implementation"}</h2>
+      <h2 id="run-heading">${home ? "Conformance quickstart" : "Run the reference&nbsp;implementation"}</h2>
       <a class="version" href="${manifest}">Suite ${catalog.suiteVersion} ${externalIcon}</a>
     </div>
-    <p class="intro">Use Git, Node.js 22.12+ and pnpm 10 in a fresh directory.${home ? " This tests the KYA-OS reference implementation." : " After setup, rerun just the last line."}</p>
+    <p class="intro">Use Git, Node.js&nbsp;22.12+ and pnpm&nbsp;10 in a fresh directory.${home ? " This tests the KYA-OS reference implementation." : " After setup, rerun just the last line."}</p>
     <div class="start-grid">
       <div class="scopes" role="radiogroup" aria-label="Test scope">${tiers.map(option).join("")}</div>
       ${tiers.map(terminal).join("\n")}

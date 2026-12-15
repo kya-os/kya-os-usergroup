@@ -88,7 +88,7 @@ function railCard({ rail, projections, output, mechanic }) {
         </div>`;
   const spec = projections.map((fn) => {
     const [, label, specUrl, slug] = PROJECTIONS.find(([name]) => name === fn);
-    return `<span class="proj-link"><a class="pc-link" href="${specUrl}">${esc(label)} -&gt;</a> <a class="pc-link quiet" href="/standards/#std-${slug}">row</a></span>`;
+    return `<span class="proj-link"><a class="pc-link" href="${specUrl}">${esc(label)}&nbsp;-&gt;</a> <a class="pc-link quiet" href="/standards/#std-${slug}">row</a></span>`;
   });
   return `      <div class="panel-card">
         <div class="pc-title t-static">${rail}</div>
@@ -102,7 +102,7 @@ ${row("spec", spec)}
 function projectionFlow() {
   const lines = (list) => list.map((line) => `<span class="pf-line">${esc(line)}</span>`).join("");
   const rows = FLOW.map(
-    ([rail, fns, outs, degrade]) => `        <div class="wire"></div>
+    ([rail, fns, outs, degrade]) => `        <div class="wire source-wire"></div>
         <div class="flow-box">${lines(fns)}<span class="flow-cap">${rail}</span></div>
         <div class="wire"></div>
         <div class="flow-box">${lines(outs)}<span class="flow-line">${esc(degrade)}</span></div>`,
@@ -195,7 +195,7 @@ ${categories}`;
 
 export function sectionsRails(interopSorted) {
   const outBox = (label, sub = "") =>
-    `<div class="rd-out">${esc(label)}${sub ? ` <span class="rd-sub">&middot; ${esc(sub)}</span>` : ""}</div>`;
+    `<div class="rd-out">${esc(label)}${sub ? ` <span class="rd-sub">${esc(sub)}</span>` : ""}</div>`;
   return `  <section class="fx fxd-15">
     <div class="rails-diagram">
       <div class="rd-grid">
@@ -247,7 +247,7 @@ export function sectionsRails(interopSorted) {
     <p class="rails-caption">one identity in &middot; one signed proof &middot; every surface out</p>
   </section>
   <section class="fx fxd-30">
-    <h2>Write once, project everywhere</h2>
+    <h2>Write once, project&nbsp;everywhere</h2>
     <div class="rule"></div>
     <p class="lede-lg">Do I have to rewrite my agent's identity for every registry? No. Define the Entity Card once and call one function per rail - the same code path emits every projection, gated by the same proof posture, so updating the card updates all of them. Think of it as a passport: one document, stamped for every border. KYA-OS does not ask existing ecosystems or protocols to migrate: it projects your identity onto them.</p>
   </section>
@@ -263,7 +263,7 @@ export function sectionsRails(interopSorted) {
     <div class="panel-card">
       <p>The card asserts identity, type, declared capabilities, and accountability locators. Everything trust-bearing is proven by referenced, signed credentials that the verifier resolves and checks.</p>
       <ul class="bullets">
-        <li><strong>Delegations are out of band.</strong> The card carries a <code>delegationRef</code> locator, never the credentials: the delegation chain travels as separate signed W3C VC 2.0 credentials, and verifiers resolve and evaluate those credentials themselves.</li>
+        <li><strong>Delegations are out of band.</strong> The card carries a <code>delegationRef</code> locator, never the credentials: the delegation chain travels as separate signed W3C VC 2.0 credentials, and verifiers resolve and evaluate those credentials&nbsp;themselves.</li>
         <li><strong>Levels are recomputed.</strong> A self-declared <code>conformanceLevel</code> is never trusted: the verifier recomputes L1, L2, or L3 in-process from the signatures, proofs, and status lists it resolves itself, and the card builder omits the field on emit.</li>
       </ul>
     </div>

@@ -6,6 +6,8 @@ import { quickstart } from "./quickstart.mjs";
 import { MIGRATE_AFTER, MIGRATE_BEFORE } from "./snippets.mjs";
 import { catalog } from "./suite.mjs";
 
+const arrow = `<svg class="action-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h11M8.5 3l5 5-5 5"/></svg>`;
+
 function hero() {
   return `<header class="welcome">
     <div>
@@ -13,8 +15,8 @@ function hero() {
       <h1>Verify an agent’s<br />signature<span>.</span></h1>
       <p>KYA-OS lets you check an AI agent’s identity, permissions and actions. See how one changed byte affects a signed proof, then run the ${catalog.coreVectorCount} Core tests.</p>
       <div class="actions">
-        <a class="primary" href="#quickstart">Run Core locally <span aria-hidden="true">&darr;</span></a>
-        <a href="/conformance/#vectors">Browse vectors &rarr;</a>
+        <a class="primary" href="#quickstart">Run Core locally ${arrow}</a>
+        <a href="/conformance/#vectors">Browse vectors ${arrow}</a>
       </div>
     </div>
     ${signatureDemo()}

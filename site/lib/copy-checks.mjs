@@ -87,7 +87,7 @@ export function assertCopyFacts(pages) {
 /** Assert the runner-to-claim order and keep badge operations in the runbook. */
 export function assertConformanceStructure({ html, repoRoot, conformanceEntries }) {
   const name = "dist/conformance/index.html";
-  const h2s = [...html.matchAll(/<h2(?: id="run-heading")?>([^<]+)<\/h2>/g)].map((m) => m[1]);
+  const h2s = [...html.matchAll(/<h2(?: id="run-heading")?>([^<]+)<\/h2>/g)].map((m) => m[1].replaceAll("&nbsp;", " "));
   assertBuild(h2s.join("|") === CONFORMANCE_H2S.join("|"), `${name}: h2 order must be exactly [${CONFORMANCE_H2S.join(", ")}], found [${h2s.join(", ")}]`);
   const at = (marker) => {
     const index = html.indexOf(marker);

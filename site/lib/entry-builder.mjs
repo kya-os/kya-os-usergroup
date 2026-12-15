@@ -53,7 +53,7 @@ function preview() {
       <p id="entry-summary">Your description will appear here.</p>
       <span id="entry-domain" hidden></span>
       <details class="eb-address">
-        <summary><span>builders.kya-os.org/builders/#<b id="entry-anchor">your-project</b></span> <span>Edit</span></summary>
+        <summary><span>builders.kya-os.org/<wbr>builders/#<wbr><b id="entry-anchor">your-project</b></span> <span>Edit</span></summary>
         ${field("slug", "Directory slug", input("slug", ENTRY_TEMPLATE.slug, 'maxlength="40"'), "Use 2 to 40 lowercase letters, digits or dashes. Clear to use the project name.")}
       </details>
     </div>
