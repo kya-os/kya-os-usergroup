@@ -61,12 +61,14 @@ function sectionCheck() {
   </section>`;
 }
 
+// Cloudflare can mistake name@version for an email address. Keep the
+// highlighted command, its copy source and the package labels intact without JS.
 function sectionCli() {
   const samples = SAMPLE_FILES.map((name) => `<a href="/verify/samples/${name}">${name}</a>`).join(", ");
   return `  <section class="fx" id="cli">
     <h2>Run it yourself</h2>
     <p class="section-lede">The same verifier as a command, on your own machine. When the result matters, prefer this: it does not depend on this page or this site.</p>
-    ${codeBlock(AUDIT_VERIFY_CLI)}
+    <!--email_off-->${codeBlock(AUDIT_VERIFY_CLI)}<!--/email_off-->
     <p class="vf-note">Exit <code>0</code>: no dimension is invalid. Exit <code>1</code>: at least one is. Exit <code>2</code>: the files could not be read. The sample files to try it with: ${samples}.</p>
   </section>`;
 }
@@ -100,7 +102,7 @@ function sectionProvenance() {
   const packages = VENDOR_MANIFEST.packages
     .map(
       (p) => `
-      <li><code>${esc(p.name)}@${esc(p.version)}</code> <span class="vf-pkg-meta">${esc(p.license)}, ${p.modules} modules, <a href="${esc(p.tarball)}">tarball</a> <code class="vf-int">${esc(p.integrity)}</code></span></li>`,
+      <li><!--email_off--><code>${esc(p.name)}@${esc(p.version)}</code><!--/email_off--> <span class="vf-pkg-meta">${esc(p.license)}, ${p.modules} modules, <a href="${esc(p.tarball)}">tarball</a> <code class="vf-int">${esc(p.integrity)}</code></span></li>`,
     )
     .join("");
   return `  <section class="fx" id="provenance">

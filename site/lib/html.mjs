@@ -112,8 +112,8 @@ function logoMark(cls = "") {
 }
 
 /**
- * `still` marks a page whose only motion is its own (page-fx skips the
- * scroll skew there). On compact screens the nav links fold
+ * `still` lets CSS handle the entrance without title decryption or
+ * scroll skew. On compact screens the nav links fold
  * behind a CSS-only menu toggle, so the fixed bar stays one row.
  *
  * The shared shell: head (meta, the two same-origin stylesheets, the ONE

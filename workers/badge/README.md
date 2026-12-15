@@ -7,9 +7,8 @@ GET /badge/<slug>.svg     the badge SVG
 GET /badge/<slug>.json    shields.io endpoint JSON
 ```
 
-Until this worker deploys, the site build emits every badge tier on the same `/badge/<slug>.{svg,json}` path space (`site/lib/badge.mjs`), including the `verified` tier.
-That static boundary is honest but different from live verification: a static `verified` badge is backed by **build-time cryptographic verification of in-repo state** (`site/lib/credentials.mjs` refuses the whole build on any failure), and then goes stale-able until the next deploy - a revocation updates it when its PR merges, not the moment the bit flips.
-This worker is the Phase B upgrade: the same URLs move to **request-time** verification, so a revocation propagates in one cache TTL instead of one deploy.
+The site build emits a static fallback for every badge at the same path (`site/lib/badge.mjs`).
+It verifies credentials at build time. The worker verifies the live documents on each cache miss, so a revocation appears as soon as the new status list is served and the cached badge expires.
 
 The two tiers render **byte-identical badges for the same state** - the build asserts the worker's renderer against the shipped `dist/badge/` bytes and against the static renderer across the whole state space (`site/lib/badge.mjs`), so the handover changes freshness, never pixels.
 
@@ -20,7 +19,7 @@ It exports `PINNED_ISSUER_KEYS` and `PINNED_STATUS_KEYS` (arrays of `{id, public
 
 Two eras:
 
-- **Sentinel era** (now): `registry/keys/program-keys.json` is the pre-ceremony unprovisioned sentinel, so the module exports `PROVISIONED = false` and empty key arrays, and the worker fail-closes **every** badge request to the grey `unverified` rendering - never a 500, never anything green.
+- **Sentinel era**: `registry/keys/program-keys.json` is the pre-ceremony unprovisioned sentinel, so the module exports `PROVISIONED = false` and empty key arrays, and the worker fail-closes **every** badge request to the grey `unverified` rendering - never a 500, never anything green.
   The deploy workflow refuses to deploy in this era at all.
 - **Provisioned era**: the maintainer runs the key ceremony (`scripts/generate-program-keys.mjs`) and opens the provisioning PR committing the public keys.
   When the maintainer's provisioning PR merges, the next build regenerates this module automatically - **the merge arms the worker with zero hand edits**.
@@ -69,7 +68,8 @@ The three credential-backed states also carry the **signature wave**: bars seede
 The rungs below the credential boundary, and `unverified`, stay flat - there is no signature to fingerprint.
 A credential with no `proofValue` throws like any other failure, so a verified badge never renders without its wave.
 
-Caching: the cache key is the path only (query string stripped), `s-maxage=300`; failure responses cache for 60s so an outage cannot pin a stale answer.
+The shared cache ignores the query string and keeps successful responses for 300 seconds and failures for 60 seconds.
+Browsers revalidate on reuse, including when the worker serves a cache hit.
 
 ## Deploy runbook
 
@@ -79,8 +79,9 @@ What it checks about the order of the worker and the documents it verifies is un
 
 1. **Provision the program keys** (once, Phase A ceremony): run `node scripts/generate-program-keys.mjs`, paste the private halves into the `conformance-issuance` environment secrets, and open the provisioning PR committing `registry/keys/program-keys.json` plus the regenerated `workers/badge/generated-keys.mjs` (run `npm test` before pushing; the build regenerates the module and CI gates its freshness).
    The merge arms the worker with zero hand edits.
-2. **Create the deploy token** (at deploy time, not before): in the DIF Cloudflare account, My Profile -> API Tokens -> Create Token -> Custom token, with exactly two permissions: `Account > Workers Scripts > Edit` and `Zone > Workers Routes > Edit`, zone-scoped to `kya-os.org`.
-   This is a separate token from the Pages deploy token on purpose - each token can do only its own tier's job.
+2. **Create a dedicated [Cloudflare API token](https://dash.cloudflare.com/profile/api-tokens)** in the account that owns the `kya-os-usergroup` Pages project and the `kya-os.org` zone.
+   Grant `Account > Workers Scripts > Edit` for that account only. Restrict `Zone > Workers Routes > Edit` and `Zone > Zone > Read` to `kya-os.org`. Wrangler looks up the zone by name before publishing the route.
+   Keep the Pages token separate.
 3. **Set up the `production` environment and protect `main`** (a repository admin, once: both deploy jobs run in the environment, once this step is done its secrets are the only Cloudflare secrets the repository holds, and `main` is what every deploy trusts):
    1. Settings -> Environments -> New environment, name it exactly `production`, then Configure environment.
       If a deploy run already created it (a run that names a missing environment creates it, with no rules and no secrets), open it instead.
@@ -88,6 +89,7 @@ What it checks about the order of the worker and the documents it verifies is un
       Add no other rule.
    3. Deselect Allow administrators to bypass configured protection rules (`can_admins_bypass: false` in the REST API), then Save protection rules.
    4. Under Environment secrets, Add secret for `CLOUDFLARE_API_TOKEN` (the Pages deploy token, "Cloudflare Pages: Edit") and `CLOUDFLARE_ACCOUNT_ID`, and at deploy time `CLOUDFLARE_API_TOKEN_WORKER` (the token above).
+      To save the worker token interactively after protecting the environment, run `gh secret set CLOUDFLARE_API_TOKEN_WORKER --env production --repo kya-os/kya-os-usergroup` and enter it at the prompt.
       GitHub never shows a stored secret again: if the Pages token's value is not to hand, create a new token with the same permission, and revoke the old one in Cloudflare once the move is done.
    5. Once the deploy workflows on `main` run in `production`, delete the repository-level copies: Settings -> Secrets and variables -> Actions -> Repository secrets, remove `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN_WORKER` if it was ever set there.
       Deleting them sooner fails main's deploys until then, since a workflow that does not run in the environment cannot read its secrets.
@@ -128,17 +130,25 @@ What it checks about the order of the worker and the documents it verifies is un
    On `main` it builds, freshness-checks the generated modules, verifies `PROVISIONED` and runs the full test suite.
    It then checks that both status lists and the credential of each allowlist entry at `verified` or `revoked`, as production serves them, verify under this worker (`node workers/badge/preflight.mjs`).
    Last, it runs the locked toolchain's `wrangler deploy` (see "What the workflows check") from `workers/badge/` onto the `builders.kya-os.org/badge/*` zone route.
-5. **Verify the first deploy**:
+5. **Verify the deployment** from a build of the deployed commit. Use GET twice to check both responses. The worker rejects HEAD.
 
    ```bash
-   curl -sI https://builders.kya-os.org/badge/kya-os-mcp.svg
+   (
+     set -e
+     badge=$(mktemp)
+     trap 'rm -f "$badge"' EXIT
+     for attempt in 1 2; do
+       curl -fsS -D - -o "$badge" https://builders.kya-os.org/badge/kya-os-mcp.svg
+       cmp "$badge" dist/badge/kya-os-mcp.svg
+     done
+   )
    ```
 
-   Confirm the worker serves it: the `CF-Worker` header where Cloudflare emits it, and definitively the worker's own header signature - `cache-control: public, s-maxage=300` with `x-content-type-options: nosniff` (the static Pages tier serves its own cache headers on these paths).
-   Then fetch the body and confirm it is byte-identical to `dist/badge/kya-os-mcp.svg` from a local build of the same commit - the parity assertion guarantees it, the curl proves it live.
+   Expect `cache-control: public, max-age=0, must-revalidate, s-maxage=300` and `x-content-type-options: nosniff` on both responses.
+   See [badge freshness](../../docs/BADGE-WORKER.md#how-fast-it-changes) if a zone rule overrides the browser lifetime.
 6. **Remove the worker**: install the locked toolchain from the repository root, on Node 24, with `npm ci --ignore-scripts --prefix tools/deploy`.
    Then `../../tools/deploy/node_modules/.bin/wrangler delete` from `workers/badge/` removes the worker; requests on its route then go to the Pages site, which serves the static badge tier on the same paths.
-   It needs `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with step 2's two permissions in its environment.
+   It needs `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with the permissions from step 2 in its environment.
    The deploy token lives only in the `production` environment, and GitHub never shows a stored secret again, so during an incident create a fresh token as in step 2 and revoke it in Cloudflare once the worker is gone.
    Without a token, remove the worker in the Cloudflare dashboard instead: Workers & Pages -> `kya-os-badge` -> Settings -> Delete, at the bottom, typing the worker's name to confirm.
    No embed ever changes in either direction.
@@ -224,7 +234,7 @@ What they do not check:
 
 Nothing updates the deploy toolchain or the actions on its own: each moves only with a change to `main` that moves its pin, made in a pull request once step 3's ruleset is in place.
 
-- wrangler 4.156.0 is the newest release that had been public for two weeks when `tools/deploy/package-lock.json` was made: it was published on 2026-10-29.
+- The deploy toolchain pins wrangler 4.156.0. A scoped override patches `ws` for Miniflare. Recheck whether it is needed when updating Wrangler.
   The two-week rule covers every package the lockfile holds, not wrangler alone: each was published at least two weeks before the lockfile was made.
   Two weeks give a broken or compromised release time to be found and pulled before a deploy runs it.
   To check it, list when each locked package was published, from the repository root, with one npm registry request for each package:
@@ -246,7 +256,7 @@ Nothing updates the deploy toolchain or the actions on its own: each moves only 
   `node -p` gives the UTC instant 14 days before the command runs, the same way on macOS and Linux, and with `--before` npm resolves every package only among the releases published before that instant, so a wrangler version published after it fails the command.
   The command writes the lockfile without installing a package or running a script.
   Delete the old lockfile first: npm keeps every version a lockfile holds that still satisfies its range, however new, so `--before` would not reach those.
-  Install the result as the deploy jobs do, with `npm ci --ignore-scripts --prefix tools/deploy`, and run `../../tools/deploy/node_modules/.bin/wrangler deploy --dry-run` from `workers/badge/`, which bundles the worker and uploads nothing.
+  Install the result as the deploy jobs do, with `npm ci --ignore-scripts --prefix tools/deploy`, and check `npm audit --prefix tools/deploy`. Run `../../tools/deploy/node_modules/.bin/wrangler deploy --dry-run` from `workers/badge/`, which bundles the worker and uploads nothing.
   `deploy-guards.test.mjs` must pass: it holds the lockfile to `package.json`, this runbook's lockfile commands to the two above, and every wrangler version this runbook names to the one `package.json` pins, so the version above changes in the same pull request.
 - `actions/checkout` and `actions/setup-node` are pinned by full commit SHA, the same in every workflow, with the release's tag in a comment beside it.
   To move one, take the commit the new release's tag points to (`gh api repos/actions/checkout/commits/<tag> --jq .sha` for checkout), and put its full SHA, with the tag beside it, in every workflow that runs the action.

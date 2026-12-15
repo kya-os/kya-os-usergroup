@@ -15,15 +15,13 @@ Two tiers share those exact paths:
 The two tiers render byte-identical badges for the same state.
 The build asserts the worker's renderer against the shipped `dist/badge/` bytes and against the static renderer across the whole state space, so the handover changes freshness, never pixels, and no embed changes in either direction.
 
-## Deploy status
+## Checking the deployment
 
-The worker is armed and waits on a manual deploy.
+A Pages deploy updates the static badges. Changes to the worker and its generated modules require a separate deployment.
 
 - **Keys.** The program's public keys are provisioned in [`registry/keys/program-keys.json`](../registry/keys/program-keys.json), and the build regenerates [`workers/badge/generated-keys.mjs`](../workers/badge/generated-keys.mjs) from them: `PROVISIONED` is `true`, with the issuer key and the status key pinned as separate sets (so a stolen issuer key can never clear its own revocation bits); the reserved log key is never pinned.
-- **Deployment.** Deploying is a `workflow_dispatch` of [`deploy-worker.yml`](../.github/workflows/deploy-worker.yml) from `main`, never automatic: handing the `/badge/` paths from the static tier to request-time verification is a human decision.
-  What it refuses before it deploys, the guards it carries and what they do not check are listed once, in the runbook: its step 4, and "What the workflows check" in its [Deploy order](../workers/badge/README.md#deploy-order) section.
-- **Until it runs**, the static tier answers on these paths.
-  The [workflow's run history](https://github.com/kya-os/kya-os-usergroup/actions/workflows/deploy-worker.yml) is the record of whether it has.
+- **Deployment.** Use `workflow_dispatch` to run [`deploy-worker.yml`](../.github/workflows/deploy-worker.yml) from `main` after Pages succeeds. See the [deployment order](../workers/badge/README.md#deploy-order) for the checks and rollback steps.
+- **Serving path.** Check a [live badge](https://builders.kya-os.org/badge/kya-os-mcp.svg) with a GET request. The worker sends `s-maxage=300` on success and `s-maxage=60` on verification failure. Compare its body with the static build from the same commit.
 
 The step-by-step runbook (the dedicated Cloudflare token, the `production` environment, the first-deploy check, removing the worker, and the deploy and rollback order) is in [`workers/badge/README.md`](../workers/badge/README.md#deploy-runbook).
 
@@ -64,9 +62,10 @@ The label cell always says `KYA-OS`.
 ## How fast it changes
 
 - On the static tier a revocation lands when its PR merges and the site redeploys.
-- On the worker it propagates in one cache TTL: `s-maxage=300`, about five minutes, before any caching by the page that embeds the image.
-  The cache key is the path only (the query string is stripped).
-- Failure responses cache for 60 seconds, so an outage cannot pin a stale answer.
+- Each Cloudflare location reuses a badge for up to five minutes (`s-maxage=300`), or 60 seconds after a verification failure (`s-maxage=60`). The cache key ignores the query string.
+- The worker sends `max-age=0, must-revalidate` to browsers on both fresh responses and cache hits. A browser must check again before reusing the badge. A request can still receive a fresh copy from the shared cache.
+
+After deployment, check two consecutive GET requests to the same badge. Both should carry the browser directives above. If a zone rule still overrides them, set Browser Cache TTL to respect existing headers on `builders.kya-os.org/badge/*`. A browser that received the previous four-hour lifetime can keep its copy until it expires. See [Cloudflare’s browser cache settings](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/).
 
 ## The waveform on the badge
 

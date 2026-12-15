@@ -72,8 +72,6 @@ export function renderBuildersHtml({ rendered, interopSorted, probes, verdicts }
     title: `Builders | ${TITLE}`,
     description: "Who builds on KYA-OS: implementations, services, integrations, templates, and examples - one PR to get listed.",
     path: "/builders/",
-    // The directory's one moving part is the signature wave; the page holds
-    // still around it (no title decrypt, no fade-ups, no scroll skew).
     hero: builderHero(rendered, verdicts),
     sections: [sectionAddCta(), sectionDirectory(rendered, probes, verdicts), sectionStartHere(), sectionEntryBuilder(interopSorted), sectionSubmit()],
     modules: ["entry-builder.js"],
