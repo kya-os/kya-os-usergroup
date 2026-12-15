@@ -88,8 +88,11 @@ export function assertVerifyPage({ distDir, pages, headers, importMapHash }) {
   const verifier = manifest.packages.find((p) => p.name === "@kya-os/mcp");
   assertBuild(verifier !== undefined, "the vendored manifest has no @kya-os/mcp package");
   assertBuild(html.includes(`data-verifier="@kya-os/mcp@${esc(verifier.version)}"`), "verify: the form does not name the vendored @kya-os/mcp version");
-  assertBuild(html.includes(`npx -p @kya-os/mcp@${esc(verifier.version)} kya-audit verify`), "verify: the command does not run the vendored @kya-os/mcp version");
+  const literalBlocks = [...html.matchAll(/<!--email_off-->([\s\S]*?)<!--\/email_off-->/g)].map(([, block]) => block);
+  const cli = literalBlocks.find((block) => block.includes('data-snippet="audit-verify-cli"'));
+  assertBuild(cli?.includes(`npx -p @kya-os/mcp@${esc(verifier.version)} kya-audit verify`), "verify: email_off must protect both the highlighted command and the copy source at the vendored version");
   for (const p of manifest.packages) {
-    assertBuild(html.includes(`<code>${esc(p.name)}@${esc(p.version)}</code>`) && html.includes(esc(p.integrity)), `verify: the page does not list ${p.name}@${p.version} with its integrity`);
+    assertBuild(literalBlocks.includes(`<code>${esc(p.name)}@${esc(p.version)}</code>`), `verify: email_off must protect the ${p.name}@${p.version} label`);
+    assertBuild(html.includes(esc(p.integrity)), `verify: missing integrity for ${p.name}@${p.version}`);
   }
 }
