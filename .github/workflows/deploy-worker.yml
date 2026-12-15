@@ -14,9 +14,8 @@ name: Deploy badge worker
 # One-time setup (details in workers/badge/README.md, "Deploy runbook"), in
 # the `production` environment, never as repository secrets:
 #   - secret CLOUDFLARE_API_TOKEN_WORKER: a DEDICATED token with
-#     Account > Workers Scripts > Edit plus Zone > Workers Routes > Edit on
-#     the kya-os.org zone (the Pages deploy token stays Pages-only; the
-#     maintainer creates this one at deploy time)
+#     Account > Workers Scripts > Edit on the Pages project's account,
+#     Zone > Workers Routes > Edit and Zone > Zone > Read on kya-os.org
 #   - secret CLOUDFLARE_ACCOUNT_ID (shared with the Pages deploy)
 on:
   workflow_dispatch:

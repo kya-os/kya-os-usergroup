@@ -16,7 +16,7 @@
   // on the builders host while Cloudflare Pages keeps serving every other
   // path - the static badge tiers hand the same URLs to the worker with no
   // embed churn, and `wrangler delete` hands them straight back. Zone
-  // routes require zone_name (the kya-os.org zone in the DIF account).
+  // routes use zone_name to look up the kya-os.org zone by name.
   "routes": [
     { "pattern": "builders.kya-os.org/badge/*", "zone_name": "kya-os.org" }
   ]

@@ -228,6 +228,13 @@ for (const file of DEPLOYS) {
     const deploy = deployStep(workflow.jobs.deploy.steps);
     assert.ok(secretLines(workflow).length > 0, "the deploy step names its token");
     assert.deepEqual(secretsOutsideDeploy(workflow), [], `no line outside the deploy step (lines ${deploy.from + 1} to ${deploy.to + 1}) names a secret`);
+    const token = file === WORKER ? "CLOUDFLARE_API_TOKEN_WORKER" : "CLOUDFLARE_API_TOKEN";
+    assert.equal(
+      deploy.keys.env,
+      "CLOUDFLARE_API_TOKEN: ${{ secrets." + token + " }}\n" +
+        "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+      "each deployment must use its dedicated Cloudflare token and the shared account ID",
+    );
     const { run, "working-directory": directory = "." } = deploy.keys;
     assert.doesNotMatch(run, /[\n;&|`$<>()]/, "the deploy step runs one command, with no shell operator to run another");
     assert.doesNotMatch(run, INSTALLS, "the deploy step installs nothing");
