@@ -3,7 +3,7 @@
  *
  * Runs entirely offline against Phase A shaped fixtures minted fresh each
  * run by fixtures/mint.mjs (throwaway keys, never committed, never
- * trusted): fetch is injected as a URL->payload map, the cache is omitted,
+ * trusted): fetch is injected as a URL->payload map, the cache is optional,
  * and the throwaway issuer/status keys stand in for the pinned sets in the
  * generated-keys shape ({id, publicKeyMultibase}). Covers: proof verify
  * accept and reject-on-tamper (a proof stripped of its @context included),
@@ -355,6 +355,57 @@ test("gzip bomb: inflating past the cap throws mid-stream, normal lists still re
   assert.equal(await bitstringStatusAt(allZero, "3"), false);
   assert.equal(await bitstringStatusAt(bit3, "3"), true);
   assert.equal(await bitstringStatusAt(bit3, "2"), false);
+});
+
+// ── browser and edge freshness ─────────────────────────────────────────────
+
+test("fresh and cached badges keep their edge TTL and require browser revalidation", async () => {
+  for (const [map, ttl] of [[happyMap(), 300], [{}, 60]]) {
+    for (const format of ["svg", "json"]) {
+      const path = `/badge/fixture-impl.${format}`;
+      const policy = `public, max-age=0, must-revalidate, s-maxage=${ttl}`;
+      let stored;
+      const cache = {
+        async put(key, response) {
+          assert.equal(new URL(key.url).search, "");
+          assert.equal(stored, undefined, "hits must not reset the cache lifetime");
+          assert.equal(response.headers.get("cache-control"), `public, s-maxage=${ttl}`);
+          stored = response;
+        },
+        async match(key) {
+          assert.equal(new URL(key.url).search, "");
+          if (!stored) return;
+          // A warm Cloudflare entry, including one cached by the old worker.
+          stored.headers.set("cache-control", `public, max-age=14400, s-maxage=${ttl}`);
+          stored.headers.set("age", "27");
+          return stored;
+        },
+      };
+      const handler = handlerWith(map, { cache });
+      const cold = await get(handler, path);
+      const warm = await get(handler, path + "?embed=docs");
+      const direct = await get(handlerWith(map), path);
+      const expected = await direct.text();
+      for (const response of [direct, cold, warm]) {
+        assert.equal(response.headers.get("cache-control"), policy);
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+        assert.equal(response.headers.get("content-type"), direct.headers.get("content-type"));
+      }
+      assert.equal(warm.headers.get("age"), "27");
+      assert.equal(await cold.text(), expected);
+      assert.equal(await warm.text(), expected);
+    }
+  }
+});
+
+test("an expired badge or an old Pages response cannot bypass a fresh verification", async () => {
+  for (const policy of ["public, max-age=14400", "public, s-maxage=3600", "public, s-maxage=300"]) {
+    const cache = {
+      match: () => new Response("stale", { headers: { "cache-control": policy, age: "300" } }),
+      put: (key, response) => assert.equal(response.headers.get("cache-control"), "public, s-maxage=60"),
+    };
+    await expectBadge({}, "/badge/fixture-impl.json", { message: "unverified" }, { cache });
+  }
 });
 
 // ── routing and allowlist ───────────────────────────────────────────────────

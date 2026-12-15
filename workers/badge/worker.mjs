@@ -66,8 +66,7 @@
  * Deploy order: preflight.mjs runs this module's own checks against the
  * live documents before every deploy (README.md, "Deploy order").
  *
- * Caching: path-only cache key (query string stripped), s-maxage 300;
- * failure responses cache 60s so an outage cannot pin a stale answer.
+ * Cache by path for 300s (60s on failure). Browsers revalidate on reuse.
  */
 import { verifyEddsaJcs2022, ed25519KeyFromMultibase, bitstringStatusAt, isDateTimeStamp, jcsCanonicalize } from "./verify.mjs";
 import { WAVE_WIDTH, credentialWaveSeed, waveRects } from "./wave.mjs";
@@ -342,15 +341,25 @@ export async function resolveBadgeState(entry, { fetchImpl, issuerKeys, statusKe
 
 const ROUTE_RE = /^\/badge\/([a-z0-9-]{2,40})\.(svg|json)$/;
 
-function badgeResponse(state, format, maxAge = 300) {
+const BADGE_TTL = 300;
+const FAILURE_TTL = 60;
+
+function badgeResponse(state, format) {
   const body = format === "svg" ? renderSvg(state) : renderJson(state);
   return new Response(body, {
     headers: {
       "content-type": format === "svg" ? "image/svg+xml; charset=utf-8" : "application/json; charset=utf-8",
-      "cache-control": `public, s-maxage=${maxAge}`,
       "x-content-type-options": "nosniff",
     },
   });
+}
+
+// Cloudflare can add max-age=14400 to a cache hit. Set the browser
+// policy after the edge cache operation, keeping the original Age.
+function browserResponse(response, ttl) {
+  const outgoing = new Response(response.body, response);
+  outgoing.headers.set("cache-control", `public, max-age=0, must-revalidate, s-maxage=${ttl}`);
+  return outgoing;
 }
 
 /**
@@ -381,21 +390,33 @@ export function createBadgeHandler({
     const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
     if (cache) {
       const hit = await cache.match(cacheKey);
-      if (hit) return hit;
+      if (hit) {
+        // Accept the previous worker's cached badges, but refresh entries
+        // with a missing, unknown or expired shared lifetime.
+        const ttl = Number(hit.headers.get("cache-control")?.match(/(?:^|,)\s*s-maxage=(\d+)\s*(?:,|$)/i)?.[1]);
+        if ((ttl === BADGE_TTL || ttl === FAILURE_TTL) && Number(hit.headers.get("age")) < ttl) {
+          return browserResponse(hit, ttl);
+        }
+      }
     }
 
     let response;
+    let ttl = BADGE_TTL;
     try {
       const state = await resolveBadgeState(entry, { fetchImpl, issuerKeys, statusKeys, provisioned });
       response = badgeResponse(state, format);
     } catch {
       // Fail closed: any failure anywhere renders the unverified badge,
       // cached briefly so an outage cannot pin a stale answer for long.
-      response = badgeResponse(UNVERIFIED, format, 60);
+      response = badgeResponse(UNVERIFIED, format);
+      ttl = FAILURE_TTL;
     }
 
-    if (cache) await cache.put(cacheKey, response.clone());
-    return response;
+    if (cache) {
+      response.headers.set("cache-control", `public, s-maxage=${ttl}`);
+      await cache.put(cacheKey, response.clone());
+    }
+    return browserResponse(response, ttl);
   };
 }
 
