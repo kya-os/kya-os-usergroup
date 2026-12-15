@@ -4,22 +4,16 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HARNESS, PIN } from './pin.mjs';
+import { HARNESS, PIN, PYTHON_INVENTORY_HASH } from './pin.mjs';
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-// verify.py imports sibling modules. A pin update must cover all of them.
-export function assertEveryPythonModulePinned(listing) {
-  // The Contents API caps a directory response at 1,000 entries.
-  assert.ok(Array.isArray(listing) && listing.length < 1000, 'Invalid or truncated conformance listing');
-  const modules = [];
-  for (const item of listing) {
-    assert.ok(typeof item?.name === 'string' && typeof item.type === 'string', 'Invalid conformance entry');
-    if (item.type === 'file' && item.name.endsWith('.py')) modules.push(item.name);
-  }
-  const missing = modules.filter((name) => !Object.hasOwn(HARNESS, name));
-  assert.ok(!missing.length, `Unpinned Python modules at ${PIN.commit}: ${missing.join(', ')}`);
-  assert.deepEqual(modules.sort(), Object.keys(HARNESS).filter((name) => name.endsWith('.py')).sort());
+// verify.py imports its siblings. Pin their inventory independently of
+// HARNESS so missing modules fail before any downloads, even without an API token.
+export function assertEveryPythonModulePinned(files = Object.keys(HARNESS), commit = PIN.commit) {
+  const modules = files.filter((name) => name.endsWith('.py')).sort();
+  const hash = sha256(JSON.stringify([commit, ...modules]));
+  assert.equal(hash, PYTHON_INVENTORY_HASH, `Python inventory mismatch at ${commit}. Computed SHA-256: ${hash}`);
 }
 
 // Match the pinned DIF suite-hash.mjs recipe for committed JSON values.

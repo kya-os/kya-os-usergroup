@@ -58,7 +58,7 @@ Update your [directory entry](https://github.com/kya-os/kya-os-usergroup/blob/ma
 
 ## Reproduce the pin
 
-[The release pin](./scripts/pin.mjs) binds the harness, Core ID list and manifest to commit `2aa9ea5974afd85b515e6593490ccaab7d56173f`. The verifier recomputes both published digests from the downloaded bytes.
+[The release pin](./scripts/pin.mjs) binds the harness, Core ID list and manifest to commit `2aa9ea5974afd85b515e6593490ccaab7d56173f`. The verifier recomputes both published digests from the downloaded bytes. Fetching the suite needs no GitHub token. When updating the pin, run `node scripts/index-vectors.mjs /path/to/kya-os-mcp` from the usergroup repository root to check the Python module list against that commit.
 
 | Used for | SHA-256 digest |
 | --- | --- |

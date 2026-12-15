@@ -31,8 +31,6 @@ jobs:
         run: npm ci
 
       - name: Fetch and verify the pinned Core and full suite
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: npm run fetch-suite
 
       - name: Check report coverage rules

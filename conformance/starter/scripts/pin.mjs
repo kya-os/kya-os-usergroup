@@ -14,6 +14,10 @@ export const PIN = Object.freeze({
   coreVectorSetHash: 'sha256:a3e8668c53c4f1e2b14f5f08f5daa843b2a56e75ee8a6b23be6a9f8698dd9bf5',
 });
 
+// SHA-256 of JSON.stringify([commit, ...sorted Python filenames]). Checked
+// against the upstream Git tree by scripts/index-vectors.mjs on pin updates.
+export const PYTHON_INVENTORY_HASH = '5ffdb230dee51960cdc26a87651fb83dfcfe126821c47d428b8189bd7f440ec4';
+
 // Harness and cross-verifier data are pinned separately. Never fold these
 // files into the normative vector set. Python also reads reference overlays.
 export const HARNESS = Object.freeze({

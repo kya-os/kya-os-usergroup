@@ -21,19 +21,10 @@ async function download(file, digest) {
 
 async function main() {
   console.log(`Fetching ${PIN.repo} ${PIN.ref} (${PIN.commit})`);
-  // Check the upstream module inventory before replacing a working cache.
-  const url = `https://api.github.com/repos/${PIN.repo}/contents/conformance?ref=${PIN.commit}`;
-  const headers = { accept: 'application/vnd.github+json' };
-  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const listing = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
-  if (!listing.ok) throw new Error(`GET conformance/ failed: ${listing.status} ${listing.statusText}`);
-  assertEveryPythonModulePinned(await listing.json());
+  assertEveryPythonModulePinned();
+  if (existsSync(suite)) assertGeneratedSuite(suite);
 
-  // Never publish a partial suite.
-  if (existsSync(suite)) {
-    assertGeneratedSuite(suite);
-    rmSync(suite, { recursive: true });
-  }
+  // Never publish a partial suite or discard a cache on a failed download.
   const staging = mkdtempSync(join(root, '.suite-'));
   try {
     const name = 'SUITE-MANIFEST.json';
@@ -54,6 +45,10 @@ async function main() {
     const { manifest } = inspectSuite(staging);
     manifest.fetchedAt = new Date().toISOString();
     writeFileSync(join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    if (existsSync(suite)) {
+      assertGeneratedSuite(suite);
+      rmSync(suite, { recursive: true });
+    }
     renameSync(staging, suite);
     console.log(`Verified suite ${PIN.suiteVersion} (${PIN.package}@${PIN.packageVersion})`);
     console.log(`Core ${PIN.coreVectorCount} + Adversarial ${PIN.adversarialVectorCount} = ${PIN.vectorCount} vectors across ${manifest.categories.length} categories`);

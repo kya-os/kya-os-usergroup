@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { PIN } from "../conformance/starter/scripts/pin.mjs";
+import { assertEveryPythonModulePinned } from "../conformance/starter/scripts/verify-suite.mjs";
 import { AUTHORITY_SCENARIOS } from "../site/lib/constants.mjs";
 import { verifyAuthority } from "../site/lib/authority.mjs";
 import { canonicalize } from "./lib/jcs.mjs";
@@ -18,6 +19,12 @@ const git = (...args) => execFileSync("git", ["-C", repo, "--no-replace-objects"
 const read = (path) => git("show", `${commit}:${path}`);
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 const hashPairs = (pairs) => `sha256:${digest(canonicalize(pairs))}`;
+
+// Check the full upstream Python inventory here so standalone installs
+// don't depend on GitHub's directory API. Never infer it from the starter.
+const upstream = git("ls-tree", "--name-only", "-z", `${commit}:conformance`).toString().split("\0");
+assertEveryPythonModulePinned(upstream);
+assertEveryPythonModulePinned();
 
 const manifest = JSON.parse(read("conformance/SUITE-MANIFEST.json"));
 const core = JSON.parse(read("conformance/core-tier.json"));
