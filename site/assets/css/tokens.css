@@ -43,6 +43,7 @@
   --amber: #ffb340;
   --info: #66aaff;
   --alert: #ff0040;
+  --signature-invalid: var(--amber);
   --accent: #e0e0e0;
   --accent-hover: #ffffff;
   --on-accent: #0a0a0a;
@@ -77,6 +78,7 @@
     --amber: #875200;
     --info: #0f62ac;
     --alert: #b3003a;
+    --signature-invalid: var(--alert);
     --accent: #1a1a1a;
     --accent-hover: #000000;
     --on-accent: #f4f3ee;
@@ -108,6 +110,7 @@
   --amber: #875200;
   --info: #0f62ac;
   --alert: #b3003a;
+  --signature-invalid: var(--alert);
   --accent: #1a1a1a;
   --accent-hover: #000000;
   --on-accent: #f4f3ee;

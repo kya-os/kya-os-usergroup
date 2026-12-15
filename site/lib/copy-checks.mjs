@@ -4,7 +4,7 @@
  * emit.ts exports and link a standards row that exists; the conformance
  * page's levels section names L1, L2, and L3 with their CONFORMANCE.md
  * anchors and heading names and says what a level is; the conformance page
- * keeps its badge-first section order, its badge preview and embed ahead of
+ * keeps its onboarding order, its badge preview and embed after
  * the levels, the ops detail out of the page and in docs/BADGE-WORKER.md
  * (read here), and one implementations-table row per claim plus the CTA
  * row; the use-cases page's REVOKED section
@@ -35,8 +35,7 @@ const LEVEL_ANCHORS = { L1: "level-1--core-crypto", L2: "level-2--full-session",
 // The three level names exactly as CONFORMANCE.md heads them (plain dash,
 // house style; GitHub slugs the heading to the anchors above).
 const LEVEL_NAMES = { L1: "Level 1 - Core Crypto", L2: "Level 2 - Full Session", L3: "Level 3 - Full Delegation" };
-// The conformance page, badge first: its h2s in exactly this order.
-const CONFORMANCE_H2S = ["The badge", "What a verified claim gives you", "How verification works", "Levels", "Implementations"];
+const CONFORMANCE_H2S = ["Run the reference implementation", "Vector explorer", "Test your own implementation", "Submit a registry claim", "Implementations"];
 // Vocabulary that never belongs on the conformance page, beyond BANNED_COPY.
 const CONFORMANCE_BANNED = /\b(leaderboard|prestige|trophy|mathematically|guarantees|gamify|pulse)\b/i;
 // The badge ops detail lives in docs/BADGE-WORKER.md, not on the page: the
@@ -85,31 +84,25 @@ export function assertCopyFacts(pages) {
   }
 }
 
-/**
- * The conformance page's structure, on the dist bytes: the h2s in the
- * badge-first order; the badge section (linked from the home path) ahead of
- * the pipeline, its preview form and embed ahead of the levels, and its
- * pointer to the ops doc; the ops marker absent from the page and every
- * ops fact present in docs/BADGE-WORKER.md (read from the repo, dashes
- * plain); the page's extra banned vocabulary absent; and the
- * implementations table one body row per claim plus exactly one CTA row.
- */
+/** Assert the runner-to-claim order and keep badge operations in the runbook. */
 export function assertConformanceStructure({ html, repoRoot, conformanceEntries }) {
   const name = "dist/conformance/index.html";
-  const h2s = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+  const h2s = [...html.matchAll(/<h2(?: id="run-heading")?>([^<]+)<\/h2>/g)].map((m) => m[1].replaceAll("&nbsp;", " "));
   assertBuild(h2s.join("|") === CONFORMANCE_H2S.join("|"), `${name}: h2 order must be exactly [${CONFORMANCE_H2S.join(", ")}], found [${h2s.join(", ")}]`);
   const at = (marker) => {
     const index = html.indexOf(marker);
     assertBuild(index !== -1, `${name}: lost ${marker}`);
     return index;
   };
-  assertBuild(at('id="the-badge"') < at('id="how-verification-works"'), `${name}: the badge section must precede the pipeline`);
-  assertBuild(at('id="badge-preview"') < at('id="levels"'), `${name}: the badge preview must precede the levels section`);
+  const ids = ["quickstart", "vectors", "adapter", "how-verification-works", "levels", "implementations", "the-badge", "badge-preview"];
+  for (let i = 1; i < ids.length; i++) {
+    assertBuild(at(`id="${ids[i - 1]}"`) < at(`id="${ids[i]}"`), `${name}: misplaced ${ids[i]}`);
+  }
   const badge = sectionById(html, "the-badge", name);
   for (const id of ["badge-preview", "badge-embed"]) {
     assertBuild(badge.includes(`id="${id}"`), `${name}: the badge section lost its ${id} block`);
   }
-  assertBuild(badge.includes(`href="${BADGE_WORKER_DOC_URL}">how the badge worker serves this -&gt;</a>`), `${name}: the badge section must link ${BADGE_WORKER_DOC}`);
+  assertBuild(badge.includes(`href="${BADGE_WORKER_DOC_URL}">Badge states and deployment <svg`), `${name}: the badge section must link ${BADGE_WORKER_DOC}`);
   assertBuild(!html.includes("s-maxage"), `${name}: badge ops detail (s-maxage) belongs in ${BADGE_WORKER_DOC}, not on the page`);
   const doc = readFileSync(join(repoRoot, BADGE_WORKER_DOC), "utf8");
   for (const fact of BADGE_WORKER_FACTS) {
@@ -124,7 +117,7 @@ export function assertConformanceStructure({ html, repoRoot, conformanceEntries 
   const rows = (table.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>/g) ?? []).length;
   assertBuild(rows === conformanceEntries.length, `${name}: the implementations table renders ${rows} rows, expected one per claim (${conformanceEntries.length})`);
   assertBuild(
-    (table.match(/<tfoot>/g) ?? []).length === 1 && /<tfoot><tr><td colspan="5" class="ifoot">[^<]* - <a href="\/builders\/#submit">claim conformance -&gt;<\/a><\/td><\/tr><\/tfoot>/.test(table),
+    (table.match(/<tfoot>/g) ?? []).length === 1 && /<tfoot><tr><td colspan="5" class="ifoot">[^<]* - <a href="#how-verification-works">submit a claim &rarr;<\/a><\/td><\/tr><\/tfoot>/.test(table),
     `${name}: the implementations table must end in exactly one claim-conformance CTA row`,
   );
 }

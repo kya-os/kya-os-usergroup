@@ -8,7 +8,8 @@ name: Suite watch
 # human closes by walking the verify -> attest -> pin path. A stale STARTER
 # pin also fails the job — that staleness is this repo's own to fix, and it
 # should be loud (same philosophy as the probe: never invent freshness).
-# An unreachable upstream is a warning, not a failure.
+# The separate coverage check compares the pinned release with the MCP
+# report. Temporary upstream outages produce warnings in both checks.
 on:
   schedule:
     - cron: "37 5 * * *"
@@ -45,7 +46,7 @@ jobs:
             exit 0
           fi
           # 0 = in sync, 1 = drift (issue below). Anything else means the
-          # watcher itself failed (e.g. the pin regex missed) - that must be
+          # watcher itself failed (e.g. invalid tier counts) - that must be
           # RED, never mistaken for an outage, and never filed as drift.
           if [ "$CODE" != "0" ] && [ "$CODE" != "1" ]; then
             echo "::error::suite-watch failed (exit $CODE) - the watcher itself is broken, not the upstream."
@@ -64,7 +65,7 @@ jobs:
           # Drift: one rolling issue, refreshed in place.
           gh label create suite-drift --description "Upstream conformance suite moved" --color D93F0B 2>/dev/null || true
           NUM=$(gh issue list --label suite-drift --state open --json number -q '.[0].number // empty')
-          TITLE="Conformance suite drift: upstream moved past our pins"
+          TITLE="Conformance suite drift: review pins and prior claims"
           if [ -n "$NUM" ]; then
             gh issue edit "$NUM" --title "$TITLE" --body "$REPORT"
             echo "Updated open drift issue #$NUM."
@@ -73,3 +74,8 @@ jobs:
           fi
           # A stale starter pin is this repo's own debt: keep the run red.
           exit "$CODE"
+      - name: Check the pinned MCP line coverage against the release report
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-coverage.mjs

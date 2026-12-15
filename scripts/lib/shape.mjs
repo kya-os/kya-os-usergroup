@@ -1,6 +1,6 @@
 /**
  * Schema-lite structural checks for the program's committed credential
- * artifacts, mirroring registry/credentials/schema/attestation-v1.json the
+ * artifacts, mirroring registry/credentials/schema/attestation-v*.json the
  * same way scripts/validate.mjs mirrors the two registry schemas (Ajv-free
  * house rule: keep the schema file and this module in sync when the shape
  * changes). Shared by the validator, the site build, and the public
@@ -21,7 +21,11 @@ import {
   STATUS_LIST_URLS,
   STATUS_PURPOSES,
   TERMS_STATEMENT,
+  TIER_SCHEMA_URL,
+  TIER_TERMS_STATEMENT,
+  assertTierClaim,
   credentialIdFor,
+  isGitCommit,
   isSubjectId,
 } from "./attest.mjs";
 import { isDateTimeStamp, isProgramTimestamp } from "./datetime.mjs";
@@ -124,12 +128,15 @@ export function checkCredentialShape(credential, label) {
     fail(`"type" must be exactly ["VerifiableCredential", "${CREDENTIAL_TYPE}"]`);
   }
   const schema = credential.credentialSchema;
-  if (!isObject(schema) || schema.id !== SCHEMA_URL || schema.type !== "JsonSchema" || Object.keys(schema).length !== 2) {
-    fail(`"credentialSchema" must be exactly {"id": "${SCHEMA_URL}", "type": "JsonSchema"}`);
+  const subject = credential.credentialSubject;
+  const tiered = subject?.tier !== undefined;
+  const schemaUrl = tiered ? TIER_SCHEMA_URL : SCHEMA_URL;
+  if (!isObject(schema) || schema.id !== schemaUrl || schema.type !== "JsonSchema" || Object.keys(schema).length !== 2) {
+    fail(`"credentialSchema" must be exactly {"id": "${schemaUrl}", "type": "JsonSchema"}`);
   }
 
-  const subject = credential.credentialSubject;
-  if (checkExactKeys(subject, SUBJECT_KEYS, "credentialSubject", fail, { optional: ["categories"] })) {
+  const subjectKeys = tiered ? [...SUBJECT_KEYS, "tier"] : SUBJECT_KEYS;
+  if (checkExactKeys(subject, subjectKeys, "credentialSubject", fail, { optional: ["categories"] })) {
     if (!isSubjectId(subject.id)) fail("credentialSubject.id must be an https URL or a DID");
     if (!["L1", "L2", "L3"].includes(subject.level)) fail("credentialSubject.level must be one of L1, L2, L3");
     if (subject.scope !== "full" && subject.scope !== "subset") fail('credentialSubject.scope must be "full" or "subset"');
@@ -151,12 +158,18 @@ export function checkCredentialShape(credential, label) {
       if (!isNonEmptyString(impl.name, 80)) fail("implementation.name must be a string of 1-80 characters");
       if (!isNonEmptyString(impl.version, 64)) fail("implementation.version must be a string of 1-64 characters");
       if (impl.repo !== undefined && !/^https:\/\//.test(impl.repo)) fail("implementation.repo must be an https URL");
-      if (!isObject(impl.digest) || Object.keys(impl.digest).length !== 1 || !/^[0-9a-f]{40}$/.test(impl.digest.gitCommit ?? "")) {
+      if (!isObject(impl.digest) || Object.keys(impl.digest).length !== 1 || !isGitCommit(impl.digest.gitCommit)) {
         fail('implementation.digest must be exactly {"gitCommit": "<40-hex commit SHA>"}');
       }
     }
     const suite = subject.suite;
-    if (checkExactKeys(suite, SUITE_KEYS, "credentialSubject.suite", fail)) {
+    const suiteKeys = subject.tier === "adversarial" ? [...SUITE_KEYS, "coreVectorSetHash"] : SUITE_KEYS;
+    if (checkExactKeys(suite, suiteKeys, "credentialSubject.suite", fail)) {
+      try {
+        assertTierClaim(subject);
+      } catch (error) {
+        fail(error.message);
+      }
       if (suite.package !== "@kya-os/mcp") fail('suite.package must be "@kya-os/mcp"');
       if (!SEMVER_RE.test(suite.packageVersion ?? "")) fail("suite.packageVersion must be semver");
       if (!SEMVER_RE.test(suite.suiteVersion ?? "")) fail("suite.suiteVersion must be semver");
@@ -167,8 +180,9 @@ export function checkCredentialShape(credential, label) {
     if (errors.length === 0) {
       const expected = credentialIdFor({
         subjectId: subject.id,
-        suiteVersion: subject.suite.suiteVersion,
-        vectorSetHash: subject.suite.vectorSetHash,
+        gitCommit: impl.digest.gitCommit,
+        ...subject.suite,
+        tier: subject.tier,
         level: subject.level,
         scope: subject.scope,
         categories: subject.categories,
@@ -204,7 +218,7 @@ export function checkCredentialShape(credential, label) {
 
   const terms = credential.termsOfUse;
   if (!Array.isArray(terms) || terms.length !== 1 || !isObject(terms[0]) || Object.keys(terms[0]).length !== 2 ||
-    terms[0].type !== "KyaOsConformanceTerms" || terms[0].statement !== TERMS_STATEMENT) {
+    terms[0].type !== "KyaOsConformanceTerms" || terms[0].statement !== (tiered ? TIER_TERMS_STATEMENT : TERMS_STATEMENT)) {
     fail('"termsOfUse" must be exactly [{type: "KyaOsConformanceTerms", statement: <the pinned terms statement>}]');
   }
 

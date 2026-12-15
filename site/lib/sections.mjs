@@ -11,18 +11,17 @@
  * drive the filter, and native <details> rows carry the expansion - both
  * fully functional without JavaScript.
  */
-import { ADD_PROJECT_URL, DEMO_MCP_URL, PLAYGROUND_URL, REPO_URL, REVOKED_TREE_URL, STARTER_URL, SUITE } from "./constants.mjs";
-import { CLAIM_WAVE, claimWaveSeed } from "../../scripts/lib/builder-entry.mjs";
-import { conformanceLabel, conformanceLevelUrl, directorySorted } from "./data.mjs";
-import { conformanceStatusChip, esc, promptBlock } from "./html.mjs";
+import { DEMO_MCP_URL, PLAYGROUND_URL, REVOKED_TREE_URL } from "./constants.mjs";
+import { CLAIM_WAVE, claimWaveSeed, directoryAnchor, tierLabel } from "../../scripts/lib/builder-entry.mjs";
+import { conformanceLabel, conformanceLevelUrl, directorySorted, projectDependencies } from "./data.mjs";
+import { conformanceStatusChip, esc } from "./html.mjs";
 import { KINDS } from "../../scripts/lib/registry-enums.mjs";
 import { flatWaveSvg, waveformSvg } from "./waveform.mjs";
 
-// What each entry kind means, shown under the filter strip (design copy,
-// verbatim; marketplace added for the hub's schema).
+// Project type descriptions shown under the directory filters.
 const TYPE_DEFS = {
   all: "",
-  implementation: "implementation - an independent build of the protocol itself",
+  implementation: "implementation - an SDK, library or independent verifier",
   service: "service - something hosted that you can point at today",
   integration: "integration - a product that uses KYA-OS inside",
   marketplace: "marketplace - a directory or store that lists KYA-OS agents",
@@ -34,14 +33,14 @@ const TYPE_DEFS = {
 // DISPLAY state: the entry status refined by the build's credential verdict
 // (a suspension bit renders a verified entry as suspended).
 const CONF_TEXT = {
-  "in-verification": `Claim being independently re-run against suite ${SUITE.version} - the program attests exactly what it observes.`,
+  "in-verification": "The program is independently checking this claim against the listed suite version.",
   verified:
-    "The program re-ran the suite, this build cryptographically verified the linked credential, and its status bits are clean: verify it yourself without trusting this site.",
+    "The program repeated this run. The credential passed signature and status checks when the site was built.",
   suspended:
-    "Credential under appeal: the program set the suspension bit on its signed status list while a dispute is resolved - the linked credential carries the public record.",
+    "This credential is suspended while the program reviews an appeal.",
   revoked:
-    "The program revoked this credential; the revocation bit on its signed status list is the public record. The claim no longer counts as verified.",
-  "self-reported": "Self-reported against the pinned suite, not yet independently re-run by the program.",
+    "The program revoked this credential. The signed status list records its revocation.",
+  "self-reported": "The project reported this result. The program has yet to confirm it independently.",
 };
 const CONF_TONE = { "in-verification": "amber", verified: "signal", suspended: "amber", revoked: "faint", "self-reported": "faint" };
 
@@ -70,9 +69,7 @@ function probeFact(entry, probes) {
 
 // Row marks: first-party entries carry the KYA-OS mark, partner entries their
 // own brand asset (both theme-paired like the nav logo); everything else
-// keeps the first-letter box. Every mark shares one cap height (the 16px
-// .dmark box) so no brand reads shorter than another; width follows the
-// asset's own aspect. Presentation-only - no registry field.
+// keeps the first-letter box. A fixed slot keeps every name aligned.
 const KYA_MARK_SLUGS = new Set(["kya-os-mcp", "kya-os-demo-server", "kya-os-schema", "kya-os-walkthrough"]);
 // KnowThat.ai is always the red mark: the owner wants the brand red on both
 // themes, so the theme-paired slot points at the same asset twice.
@@ -88,26 +85,35 @@ function rowMark(entry) {
   return `<span class="dmark" aria-hidden="true">${esc(entry.name.charAt(0))}</span>`;
 }
 
-/**
- * The CONFORMANCE cell: the claim's wave beside its label, the state under
- * them, and the credential's id beside the state (revealed on hover or
- * focus where motion is allowed, always shown otherwise). The state comes
- * from conformanceStatusChip, so a green "verified" still has exactly one
- * code path and fails closed without a verdict; it is unlinked here because
- * the provenance panel carries the credential link.
- */
-function claimCell(conformance, verdict, waveSeed, state) {
-  const id = verdict?.id32 ? `<code class="dclaim-sig">${esc(verdict.id32.slice(0, 8))}</code>` : "";
-  return `<span class="dclaim tone-${CONF_TONE[state]}">` +
-    `<span class="dclaim-head">${waveformSvg(waveSeed, CLAIM_WAVE)}<span class="dclaim-label">${esc(conformanceLabel(conformance))}</span></span>` +
-    `<span class="dclaim-foot">${conformanceStatusChip(conformance, { link: false, verdict, bare: true })}${id}</span></span>`;
+function claimScope(c) {
+  if (c.scope !== "subset") return conformanceLabel(c);
+  return `${c.level}${c.tier ? ` ${tierLabel(c.tier)}` : ""} subset`;
 }
 
-/** No claim, no signature: the flat line where the fingerprint would be. */
-function unclaimedCell() {
-  return `<span class="dclaim dclaim-none">` +
-    `<span class="dclaim-head">${flatWaveSvg(CLAIM_WAVE)}<span class="dclaim-label">listed</span></span>` +
-    `<span class="dclaim-foot">no claim yet</span></span>`;
+// Keep long category names in the expanded panel, while retaining the level,
+// tier and scope wherever a visitor encounters the collapsed claim.
+export function compactClaim(c) {
+  if (c.scope !== "subset") return claimScope(c);
+  const n = c.categories.length;
+  return `${claimScope(c)}, ${n} ${n === 1 ? "category" : "categories"}`;
+}
+
+function claimCell(c, verdict, waveSeed, state) {
+  // The status chip is unlinked in the disclosure. Its credential or
+  // evidence link is in the panel, outside the summary click target.
+  const status = c ? conformanceStatusChip(c, { link: false, verdict, bare: true }) : "Listed";
+  const wave = c ? waveformSvg(waveSeed, CLAIM_WAVE) : flatWaveSvg(CLAIM_WAVE);
+  return `<span class="dclaim ${c ? `tone-${CONF_TONE[state]}` : "dclaim-none"}">
+    <span class="dclaim-head">${wave}${status}</span>
+    <span class="dclaim-label">${c ? esc(compactClaim(c)) : "No claim yet"}</span>
+  </span>`;
+}
+
+function categoryList(c) {
+  if (c?.scope !== "subset") return "";
+  return `<div class="dcats"><h3>Claimed categories</h3>
+    <ul>${c.categories.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+  </div>`;
 }
 
 // The panel draws the row's wave longer: the same seed, so its first 16
@@ -134,33 +140,37 @@ function verifyBlock(slug, attestationUrl) {
 
 /**
  * The expanded row: the provenance panel. On the left, the wave drawn large
- * with what it was drawn from, the facts as a list, and one sentence on what
- * the state means; on the right, the verify command and the links. The
+ * with its origin and the versioned facts. The right column gives the
+ * status, category list and links. The verify command spans both. The
  * probe's reported deployment version sits beside the claim - two facts
  * side by side, equality never asserted here (the claim's verification
  * thread documents the tie).
  */
 function provenancePanel(entry, { c, verdict, state, waveSeed, probeFact, provenanceVersion }) {
   const fact = (term, value, cls = "") => `<div><dt>${term}</dt><dd${cls ? ` class="${cls}"` : ""}>${value}</dd></div>`;
+  const identifiers = (items) => items.map((item) => `<span>${esc(item)}</span>`).join(", ");
   const facts = [];
   if (c) {
-    facts.push(fact("Claim", `<a href="${esc(conformanceLevelUrl(c))}">${esc(conformanceLabel(c))}</a>`));
+    facts.push(fact("Claim", `<a href="${esc(conformanceLevelUrl(c))}" aria-label="${esc(conformanceLabel(c))}">${esc(claimScope(c))}</a>`));
     facts.push(fact("Suite", esc(c.suiteVersion)));
     if (provenanceVersion) facts.push(fact("Deployed", esc(provenanceVersion), "dprov"));
   }
   if (probeFact) facts.push(`<div><dt>Live probe</dt>${probeFact}</div>`);
   if (verdict?.id32) facts.push(fact("Credential", `<code>${esc(verdict.id32)}</code>`));
-  if (entry.buildsOn?.length) facts.push(fact("Builds on", entry.buildsOn.map((repo) => esc(repo)).join(", ")));
-  if (entry.standards?.length) facts.push(fact("Speaks", entry.standards.map((slug) => esc(slug)).join(", ")));
+  if (entry.buildsOn?.length) {
+    const labels = projectDependencies(entry.buildsOn).map(({ label }) => label);
+    facts.push(fact("Builds on", identifiers(labels)));
+  }
+  if (entry.standards?.length) facts.push(fact("Standards", identifiers(entry.standards)));
   facts.push(fact("Listed", esc(entry.listedAt)));
 
   const signature = c
     ? `<div class="psig tone-${CONF_TONE[state]}">${waveformSvg(waveSeed, PANEL_WAVE)}<p class="psig-cap">${
         verdict?.signature
           ? `Drawn from signature <code>${esc(shortSignature(verdict.signature))}</code>`
-          : "Drawn from the claim until a credential signs it"
+          : "Claim preview. No credential issued yet."
       }</p></div>`
-    : `<div class="psig psig-none">${flatWaveSvg(PANEL_WAVE)}<p class="psig-cap">No claim, so no signature to draw</p></div>`;
+    : "";
   const note = c ? CONF_TEXT[state] : "Listed in the registry, with no conformance claim yet.";
 
   const links = [`<a href="${esc(entry.homepage)}">homepage -&gt;</a>`];
@@ -176,6 +186,7 @@ function provenancePanel(entry, { c, verdict, state, waveSeed, probeFact, proven
           </div>
           <div class="pactions">
             <p class="pnote">${esc(note)}</p>
+            ${categoryList(c)}
             <div class="dlinks">${links.join("\n              ")}</div>
           </div>
           ${c?.attestationUrl ? verifyBlock(entry.slug, c.attestationUrl) : ""}
@@ -193,8 +204,8 @@ function directoryRow(entry, probes, verdicts) {
   // entry's badge draws with, so the row and the badge are one wave), and by
   // the claim itself while the entry carries no credential.
   const waveSeed = verdict?.waveSeed ?? (c && claimWaveSeed(entry.slug, c));
-  const cell = c ? claimCell(c, verdict, waveSeed, state) : unclaimedCell();
-  return `      <details class="drow k-${esc(entry.kind)}" id="${esc(entry.slug)}">
+  const cell = claimCell(c, verdict, waveSeed, state);
+  return `      <details class="drow k-${esc(entry.kind)}" data-slug="${esc(entry.slug)}" id="${esc(directoryAnchor(entry.slug))}">
         <summary class="dgrid">
           <span class="dname">${rowMark(entry)}<span class="dname-text"><span class="dtitle">${esc(entry.name)}</span><span class="dtype">${esc(entry.kind)}</span></span></span>
           <span class="dwhat">${esc(entry.description)}</span>
@@ -208,8 +219,8 @@ function directoryRow(entry, probes, verdicts) {
 /** The add-your-project strip under the lede: one invitation, one action. */
 export function sectionAddCta() {
   return `  <div class="cta-strip">
-    <span class="cta-lede">Add your project: one JSON file and one pull request.</span>
-    <a class="btn-solid" href="#build-entry">Build your entry</a>
+    <span class="cta-lede">Building with KYA-OS? Get a directory listing and a README badge.</span>
+    <a class="btn-solid" href="#build-entry">Add project</a>
   </div>`;
 }
 
@@ -243,11 +254,11 @@ ${chips}
     </div>
     <p class="filter-hint">${hints}</p>
     <div class="dtable">
-      <div class="dgrid dhead" aria-hidden="true"><span>Project</span><span>What it is</span><span>Conformance</span><span></span></div>
+      <div class="dgrid dhead" aria-hidden="true"><span>Project</span><span>Description</span><span>Conformance</span><span></span></div>
 ${rows}
-      <div class="dfoot">Your project here: <a href="${esc(ADD_PROJECT_URL)}">one JSON file and one pull request &rarr;</a></div>
+      <div class="dfoot"><a href="#build-entry">Add your project &rarr;</a></div>
     </div>
-    <p class="dnote">Ordered by the ladder: verified first, then in verification, then self-reported, then everything listed. Each wave is drawn from its credential's signature; a flat line means no claim yet. Where an entry names a probe endpoint, the daily probe's dated result is in the expanded row.</p>
+    <p class="dnote">Verified projects appear first. Open a row to see its evidence and any dated probe results. A flat line means the project has no conformance claim.</p>
   </section>`;
 }
 
@@ -265,16 +276,16 @@ export function builderHero(rendered, verdicts) {
   const signatures = verified
     .map((entry) => {
       const verdict = verdicts.get(entry.slug);
-      return `      <a class="hsig" href="#${esc(entry.slug)}">
+      return `      <a class="hsig" href="#${esc(directoryAnchor(entry.slug))}">
         <span class="hsig-wave tone-signal">${waveformSvg(verdict.waveSeed, HERO_WAVE)}</span>
-        <span class="hsig-meta"><span class="hsig-name">${esc(entry.name)}</span><span class="hsig-claim">${esc(conformanceLabel(entry.conformance))} <code>${esc(verdict.id32.slice(0, 8))}</code></span></span>
+        <span class="hsig-meta"><span class="hsig-name">${esc(entry.name)}</span><span class="hsig-claim">${esc(compactClaim(entry.conformance))} <code>${esc(verdict.id32.slice(0, 8))}</code></span></span>
       </a>`;
     })
     .join("\n");
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   return `  <header class="hero hero-builders">
     <h1>Builders</h1>
-    <p class="lede">Everyone building on KYA-OS, in one registry. Conformance is measured against the pinned vector suite, never self-asserted, and every verified claim is a signed credential this site re-checks.</p>
+    <p class="lede">Find a project and open its row to check the evidence. You can list your own project without submitting a conformance claim.</p>
 ${verified.length > 0 ? `    <div class="hsigs">\n${signatures}\n    </div>\n` : ""}    <p class="hsig-caption"><span class="hsig-count">${esc(count(verified.length, "verified credential", "verified credentials"))}, ${esc(count(rendered.length, "project", "projects"))}.</span><span>Each wave is drawn from its credential's signature: no two match, and a reissue draws a new one.</span></p>
   </header>`;
 }
@@ -287,14 +298,14 @@ export function sectionStartHere() {
     <div class="grid-3">
       <div class="panel-card">
         <a class="pc-title" href="${PLAYGROUND_URL}">Poke a live server</a>
-        <p>Speak MCP to a real KYA-OS endpoint before running your own - inspect the signed proof in every response.</p>
+        <p>Call a tool on a live KYA-OS server and inspect the signed result before running your own server.</p>
         <p class="pc-sub">raw endpoint: <code>POST ${DEMO_MCP_URL}</code></p>
         <a class="pc-link" href="${PLAYGROUND_URL}">open the playground -&gt;</a>
       </div>
       <div class="panel-card">
-        <a class="pc-title" href="${STARTER_URL}">Fork the starter</a>
-        <p>From existing implementation to submission-ready conformance claim in under an hour - all ${SUITE.vectors} vectors, any language.</p>
-        <a class="pc-link" href="${STARTER_URL}">conformance-starter -&gt;</a>
+        <a class="pc-title" href="/conformance/">Run the Core tests</a>
+        <p>Compare your verifier with the reference implementation. See which inputs it accepts and which it rejects.</p>
+        <a class="pc-link" href="/conformance/#how-verification-works">Submit a claim &rarr;</a>
       </div>
       <div class="panel-card">
         <a class="pc-title" href="${REVOKED_TREE_URL}">See it in action</a>
@@ -305,29 +316,21 @@ export function sectionStartHere() {
   </section>`;
 }
 
-/** The trust ladder plus the one primary action (prompt + prefilled link). */
+/** Explain how a published listing progresses through verification. */
 export function sectionSubmit() {
   const rung = (chip, note) => `      <span class="rung">${chip}<span class="rung-note">${note}</span></span>`;
   return `  <section id="submit">
-    <h2>Join the registry</h2>
+    <h2>After you’re listed</h2>
     <div class="rule"></div>
-    <p class="section-lede">Getting listed and claiming conformance are not separate acts - they are rungs of one ladder, and the same registry entry climbs it in public. Corrections count too: every standards-matrix row is one file in <code>registry/interop/</code> - use the row's edit link on <a href="/standards/">the standards page</a>, or PR the file directly.</p>
+    <p class="section-lede">A <a href="#build-entry">directory listing</a> describes your project. You can <a href="/conformance/#the-badge">preview its README badge</a> and submit test results separately.</p>
     <div class="ladder">
 ${[
-    rung(`<span class="chip st-listed">&middot; listed</span>`, "5 minutes"),
-    rung(`<span class="chip st-self">&middot; self-reported</span>`, "same hour"),
+    rung(`<span class="chip st-listed">listed</span>`, "registry entry"),
+    rung(`<span class="chip st-self">self-reported</span>`, "your results"),
     rung(`<span class="chip st-inverif">&#9676; in verification</span>`, "issue open"),
-    rung(`<span class="chip st-verified demo">&check; verified</span>`, "the program re-runs your bytes"),
+    rung(`<span class="chip st-verified demo">&check; verified</span>`, "signed credential"),
   ].join(`\n      <span class="ladder-arrow" aria-hidden="true">-&gt;</span>\n`)}
     </div>
-    <p class="ladder-copy">Listed in five minutes. Self-reported the same hour. Verified when the <a href="/conformance/">program</a> re-runs your bytes. Services can additionally prove live enforcement via the daily probe - the wire is the witness: a bare request must be refused.</p>
-    <div class="panel-card path-primary">
-      <div class="pc-title t-static">one action, every rung</div>
-      <p>Hand the prompt to your coding agent and it walks the ladder with you: your entry, an optional self-reported conformance run against the pinned suite, one pull request, and the submission issue if you want verification. Or take the one-click path - the button opens the GitHub editor on <code>registry/builders/</code> with the entry template prefilled: rename to <code>&lt;your-slug&gt;.json</code>, edit the fields, propose the change.</p>
-      ${promptBlock("prompt-join-registry")}
-      <p class="pc-sub">Two fields CI will not forgive: set <code>listedAt</code> to today's real date, and keep <code>slug</code> equal to your filename.</p>
-      <a class="btn-solid" href="${esc(ADD_PROJECT_URL)}">add your project -&gt;</a>
-    </div>
-    <p class="note">Prefer a local workflow? Copy <a href="${REPO_URL}/blob/main/registry/builders/example-builder.json"><code>example-builder.json</code></a> to <code>registry/builders/&lt;your-slug&gt;.json</code>, run <code>npm test</code> (no dependencies to install), and open a PR - the field reference is in <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+    <p class="ladder-copy">To add evidence later, <a href="/conformance/#how-verification-works">submit a claim</a>. Services can also include a <code>probeUrl</code> for the daily enforcement check.</p>
   </section>`;
 }

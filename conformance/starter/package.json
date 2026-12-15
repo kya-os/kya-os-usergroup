@@ -1,8 +1,8 @@
 {
   "name": "kya-os-conformance-starter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Template: prove your KYA-OS implementation against the conformance vector suite and emit a submission-ready claim - clone to report in under an hour",
+  "description": "Run KYA-OS conformance tiers against your implementation and prepare a registry claim.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
     "fetch-suite": "node scripts/fetch-suite.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.json",
-    "conformance": "npm run build && node dist/src/run.js",
+    "conformance": "node scripts/prepare-run.mjs && npm run build && node dist/src/run.js",
     "claim": "node scripts/make-claim.mjs"
   },
   "devDependencies": {

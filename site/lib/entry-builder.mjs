@@ -1,84 +1,107 @@
-/**
- * The "Build your entry" section of the builders page: a zero-dependency
- * form that renders registry/builders/<slug>.json live from its fields,
- * runs the validator's static rules as the visitor types, and offers copy
- * JSON plus the prefilled pull-request link. The behavior is
- * /ui/entry-builder.js, which imports the SAME scripts/lib/builder-entry.mjs
- * the CI validator runs (byte-copied to /ui/builder-entry.js) and the
- * schema-derived vocabulary the build emits (/ui/registry-enums.js); this
- * module only renders the markup, with the enum-driven controls filled at
- * build time from the same vocabulary.
- *
- * No-JS contract: the form ships hidden and the module reveals it (no JS,
- * no dead form); the always-visible <details> carries the template JSON and
- * the copy-the-file instructions, so nothing here is JS-only.
- */
-import { ENTRY_TEMPLATE, REPO_URL } from "./constants.mjs";
-import { esc } from "./html.mjs";
+// All registry values come from the same schema and vocabulary as CI.
+// The static template and local submission guide remain usable without JS.
+import { ADD_PROJECT_URL, ENTRY_TEMPLATE, REPO_URL, TEMPLATE_SLUG } from "./constants.mjs";
+import { projectDependencies } from "./data.mjs";
+import { esc, externalIcon, promptBlock, selectField } from "./html.mjs";
 import { ENTRY_PREVIEW, snippetText } from "./snippets.mjs";
-import { DESCRIPTION_MAX } from "../../scripts/lib/builder-entry.mjs";
+import { DESCRIPTION_MAX, NAME_MAX } from "../../scripts/lib/builder-entry.mjs";
 import { BUILDS_ON, KINDS } from "../../scripts/lib/registry-enums.mjs";
 
-function field(name, label, control, hint = "", errKey = name) {
-  return `        <div class="eb-field">
-          <label class="eb-label" for="entry-${name}">${label}</label>
-          ${control}${hint ? `\n          <span class="eb-hint">${hint}</span>` : ""}
-          <span class="eb-err" data-err="${errKey}"></span>
-        </div>`;
+const github = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.1.81 2.22v3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .3Z"/></svg>`;
+const branch = `<svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M5 6v8m10-8c0 6-10 2-10 8"/><circle cx="5" cy="4" r="2"/><circle cx="15" cy="4" r="2"/><circle cx="5" cy="16" r="2"/></svg>`;
+
+function field(name, label, control, hint = "") {
+  return `<div class="eb-field">
+    <label class="eb-label" for="entry-${name}">${label}</label>
+    ${control}
+    ${hint ? `<span class="eb-hint" id="hint-${name}">${hint}</span>` : ""}
+    <span class="eb-err" id="error-${name}" data-err="${name}"></span>
+  </div>`;
 }
 
-const input = (name, type, extra = "") =>
-  `<input id="entry-${name}" name="${name}" type="${type}" autocomplete="off" spellcheck="false"${extra} />`;
+function input(name, placeholder, attrs = "") {
+  const url = name === "homepage" || name === "repo";
+  return `<input id="entry-${name}" name="${name}" type="${url ? "url" : "text"}" placeholder="${esc(placeholder)}" spellcheck="false" ${attrs}/>`;
+}
+
+function extras(rails) {
+  const choice = (name, value, description) => `<label><input type="checkbox" name="${name}" value="${esc(value)}"/><span>${description}</span></label>`;
+  return `<details class="eb-extras">
+    <summary>Optional details <span>Repository, dependencies and contact</span></summary>
+    ${field("repo", `${branch} Public Git repository`, input("repo", "https://github.com/org/project"), "Leave this blank for private code. Any public Git host works.")}
+    ${field("github", "GitHub username", input("github", "your-username", 'maxlength="39"'))}
+    <fieldset class="eb-options">
+      <legend>What does your project build on?</legend>
+      <p>Select any you use directly, or leave all unchecked.</p>
+      ${projectDependencies(BUILDS_ON).map(({ id, label, detail }) =>
+        choice("buildsOn", id, `<strong>${esc(label)}</strong> ${esc(detail)}`)).join("")}
+    </fieldset>
+    <details class="eb-standards">
+      <summary>Standards used <span id="entry-standards-count"></span></summary>
+      <div class="eb-options">${[...rails].sort((a,b) => a.slug.localeCompare(b.slug, "en"))
+        .map(({ slug, standard }) => choice("standards", slug, esc(standard))).join("")}</div>
+    </details>
+  </details>`;
+}
+
+function preview() {
+  return `<div class="eb-side">
+    <div class="eb-card">
+      <div class="eb-caption">Directory preview</div>
+      <div class="eb-identity"><span id="entry-monogram" aria-hidden="true">K</span>
+        <div><h3 id="entry-title">Your project</h3><span id="entry-type">Project type</span></div></div>
+      <p id="entry-summary">Your description will appear here.</p>
+      <span id="entry-domain" hidden></span>
+      <details class="eb-address">
+        <summary><span>builders.kya-os.org/<wbr>builders/#<wbr><b id="entry-anchor">your-project</b></span> <span>Edit</span></summary>
+        ${field("slug", "Directory slug", input("slug", ENTRY_TEMPLATE.slug, 'maxlength="40"'), "Use 2 to 40 lowercase letters, digits or dashes. Clear to use the project name.")}
+      </details>
+    </div>
+    <p id="entry-status" role="status"></p>
+    <div class="eb-actions">
+      <a id="entry-issue" target="_blank" rel="noopener noreferrer" aria-disabled="true">${github} Request listing on GitHub ${externalIcon}</a>
+      <button type="button" id="entry-download" disabled>Download JSON</button>
+    </div>
+    <p class="eb-note">Review your public issue draft in <a href="${REPO_URL}">kya-os/kya-os-usergroup</a> before posting. A reviewed pull request publishes your listing.</p>
+    <details class="eb-source">
+      <summary>Review JSON or submit a pull request</summary>
+      <div class="eb-file">registry/builders/<span id="entry-filename">your-project.json</span></div>
+      <pre id="entry-preview" class="eb-json">${esc(snippetText(ENTRY_PREVIEW))}</pre>
+      <div class="eb-actions">
+        <button type="button" data-copy-target="entry-preview" hidden disabled>Copy JSON</button>
+        <a id="entry-pr" target="_blank" rel="noopener noreferrer" aria-disabled="true">Open GitHub editor ${externalIcon}</a>
+      </div>
+      <p class="eb-note">Save the JSON in your fork. Run <code>npm test</code> and commit the generated badge allowlist with your entry using <code>git commit -s</code>. <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">PR guide ${externalIcon}</a></p>
+    </details>
+  </div>`;
+}
 
 export function sectionEntryBuilder(interopSorted) {
-  const kindOptions = KINDS.map(
-    (kind) => `<option value="${kind}"${kind === ENTRY_TEMPLATE.kind ? " selected" : ""}>${kind}</option>`,
-  ).join("");
-  const buildsOn = BUILDS_ON.map(
-    (repo) =>
-      `<label class="eb-check"><input type="checkbox" name="buildsOn" value="${repo}"${ENTRY_TEMPLATE.buildsOn.includes(repo) ? " checked" : ""} />${repo}</label>`,
-  ).join("");
-  const standards = [...interopSorted]
-    .sort((a, b) => a.slug.localeCompare(b.slug, "en"))
-    .map((rail) => `<option value="${esc(rail.slug)}">${esc(rail.slug)} &middot; ${esc(rail.standard)}</option>`)
-    .join("");
+  const options = '<option value="">Choose a type</option>' + KINDS.map((kind) =>
+    `<option value="${kind}">${kind[0].toUpperCase() + kind.slice(1)}</option>`).join("");
   return `  <section id="build-entry">
-    <h2>Build your entry</h2>
-    <div class="rule"></div>
-    <p class="section-lede">Fill in the fields and watch <code>registry/builders/&lt;your-slug&gt;.json</code> take shape. The checks that run here as you type are the checks CI runs on your pull request - same rules, same messages - and the pull-request button opens the GitHub editor with the finished file already in it.</p>
-    <form id="entry-builder" class="eb" hidden novalidate>
+    <h2>Add your project</h2>
+    <p class="eb-lede">Help developers find your work. Get a shareable directory link and a README badge when your listing merges. You can <a href="/conformance/#how-verification-works">add verification later</a>.</p>
+    <form id="entry-builder" class="eb" data-template="${TEMPLATE_SLUG}" hidden novalidate>
       <div class="eb-grid">
-        <div>
-${field("name", "name", input("name", "text", ` maxlength="80" placeholder="${esc(ENTRY_TEMPLATE.name)}"`))}
-${field("slug", "slug", input("slug", "text", ` maxlength="40" placeholder="${esc(ENTRY_TEMPLATE.slug)}"`), "derived from the name; edit to override - it becomes the filename")}
-${field(
-    "description",
-    `description <span class="eb-count" id="entry-desc-count">0/${DESCRIPTION_MAX}</span>`,
-    `<textarea id="entry-description" name="description" maxlength="${DESCRIPTION_MAX}" rows="3" placeholder="${esc(ENTRY_TEMPLATE.description)}"></textarea>`,
-  )}
-${field("homepage", "homepage", input("homepage", "url", ` placeholder="${esc(ENTRY_TEMPLATE.homepage)}"`))}
-${field("repo", `repo <span class="eb-opt">optional</span>`, input("repo", "url", ` placeholder="${esc(ENTRY_TEMPLATE.repo)}"`))}
-${field("kind", "kind", `<select id="entry-kind" name="kind">${kindOptions}</select>`)}
-${field("buildsOn", "builds on", `<div class="eb-checks">${buildsOn}</div>`, "what you build ON, not yourself")}
-${field("standards", `standards <span class="eb-opt">optional</span>`, `<select id="entry-standards" name="standards" multiple size="6">${standards}</select>`, "the rails you exercise; cmd/ctrl-click for several")}
-${field("github", `contact.github <span class="eb-opt">optional</span>`, input("github", "text", ` maxlength="39" placeholder="${esc(ENTRY_TEMPLATE.contact.github)}"`), "", "contact")}
-        </div>
-        <div class="eb-side">
-          <div class="eb-file">registry/builders/<span id="entry-filename">${esc(ENTRY_TEMPLATE.slug)}.json</span></div>
-          <pre id="entry-preview" class="eb-json">${esc(snippetText(ENTRY_PREVIEW))}</pre>
-          <span class="eb-err" data-err="entry"></span>
-          <div class="eb-actions">
-            <button type="button" class="copy-btn" data-copy-target="entry-preview" hidden>[ copy JSON ]</button>
-            <a id="entry-pr" class="btn-solid" aria-disabled="true">open pull request on GitHub -&gt;</a>
+        <div class="eb-fields">
+          <div class="eb-pair">
+            ${field("name", "Project name", input("name", "Your project", `required maxlength="${NAME_MAX}"`))}
+            ${field("kind", "Project type", selectField("entry-kind", "Project type", options, "kind"), "For an SDK or verifier, choose Implementation.")}
           </div>
-          <p class="micro" id="entry-status">listedAt is set to today for you</p>
+          ${field("homepage", "Public project URL", input("homepage", "https://example.com", "required"), "Private repository? Link your website or public docs. Keep private links and tokens out of this form.")}
+          ${field("description", `Short description <span id="entry-desc-count">0/${DESCRIPTION_MAX}</span>`,
+            `<textarea id="entry-description" name="description" required maxlength="${DESCRIPTION_MAX}" rows="3" placeholder="What does your project do with KYA-OS?"></textarea>`)}
+          ${extras(interopSorted)}
         </div>
+        ${preview()}
       </div>
     </form>
     <details class="disclosure">
-      <summary>or copy the template file manually</summary>
+      <summary>Use the template manually</summary>
       <pre data-snippet="entry-preview">${esc(snippetText(ENTRY_PREVIEW))}</pre>
-      <p class="note">Save it as <code>registry/builders/&lt;your-slug&gt;.json</code> in a fork of <a href="${REPO_URL}">kya-os/kya-os-usergroup</a>, keep <code>slug</code> equal to the filename, set <code>listedAt</code> to today, run <code>npm test</code> (no dependencies to install), and open a pull request signed off with <code>git commit -s</code>. The field reference is in <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+      <p class="note"><a href="${esc(ADD_PROJECT_URL)}">Edit the template on GitHub ${externalIcon}</a> or copy it to a local fork. Set the date and save the file as <code>registry/builders/&lt;your-slug&gt;.json</code>. Follow the <a href="${REPO_URL}/blob/main/CONTRIBUTING.md">contribution guide</a> to open a pull request, or share the file with a teammate.</p>
+      ${promptBlock("prompt-join-registry")}
     </details>
   </section>`;
 }

@@ -67,7 +67,7 @@ const STATE_COLORS = {
  * the full claim string live in the implementations table and the
  * credential, not the artifact.
  */
-const badgeLabel = (c) => (c.scope === "subset" ? `${c.level} subset` : c.level);
+const badgeLabel = (c) => conformanceLabel(c).replace(/ \(.*\)$/, "").replace(/ full$/, "");
 
 /**
  * The badge state for one rendered entry: honest message + tier color.
@@ -78,7 +78,7 @@ const badgeLabel = (c) => (c.scope === "subset" ? `${c.level} subset` : c.level)
  */
 export function badgeState(entry, verdict) {
   const c = entry.conformance;
-  if (!c) return { message: "· listed", color: STATE_COLORS.listed };
+  if (!c) return { message: "listed", color: STATE_COLORS.listed };
   if (c.status === "verified" || c.status === "revoked") {
     assertBuild(
       verdict !== undefined,
@@ -98,9 +98,9 @@ export function badgeState(entry, verdict) {
     if (verdict.state === "suspended") return { message: "◌ under appeal", color: STATE_COLORS.suspended, wave };
     return { message: `✓ ${badgeLabel(c)} verified`, color: STATE_COLORS.verified, wave };
   }
-  const glyph = c.status === "in-verification" ? "◌" : "·";
+  const prefix = c.status === "in-verification" ? "◌ " : "";
   const suffix = c.status === "in-verification" ? "in verification" : "self-reported";
-  return { message: `${glyph} ${badgeLabel(c)} ${suffix}`, color: STATE_COLORS[c.status] };
+  return { message: `${prefix}${badgeLabel(c)} ${suffix}`, color: STATE_COLORS[c.status] };
 }
 
 // Fixed 11px mono advance (0.6em); one-decimal strings keep the SVG

@@ -57,10 +57,10 @@ const state = (id, title, body) => `<div class="walk-state" id="walk-${id}">
 
 export function revokedWalkthrough() {
   const before = `${strip(BEFORE)}
-        <p class="walk-status">bit 0 (active) &middot; <b class="tone-signal">ALLOWED</b> &middot; tx hash + signed receipt (detached JWS)</p>
+        <p class="walk-status">bit 0 (active) &rarr; <b class="tone-signal">ALLOWED</b> with a transaction hash and signed receipt (detached JWS)</p>
         <p class="walk-cap">Claude Desktop asks the gateway to pay; the gateway sends <code>wallet_send</code> + VC + holder proof; the server verifies the issuer signature against the on-chain DID document and the status bit. The credential is a W3C Delegation Credential, scope <code>payments.transfer</code>, capped at 10 CHEQ per transfer, and the cap lives in the signed credential, not in app code. The holder proof is signed by the agent's own did:key, and the server runs <code>holderBinding: 'enforce'</code>, so the credential is subject-bound, not bearer.</p>`;
   const after = `${strip(AFTER)}
-        <p class="walk-status">FIDO2 touch -&gt; new status-list version (append-only DLR, cheqd testnet) &middot; bit 1 (REVOKED) &middot; <b class="tone-alert">DENIED (CREDENTIAL_REVOKED)</b>, handler never entered</p>
+        <p class="walk-status">FIDO2 touch &rarr; new status-list version (append-only DLR, cheqd testnet) &rarr; bit 1 (REVOKED) &rarr; <b class="tone-alert">DENIED (CREDENTIAL_REVOKED)</b>, handler never entered</p>
         <p class="walk-cap">The operator touches the FIDO2 key: a WebAuthn assertion whose challenge is the SHA-256 of the canonical revocation intent, so it is bound to this exact revocation, not a generic login. The new status-list version publishes as an append-only DID-Linked Resource; the issuer cannot quietly un-revoke, and every verifier reads the same chain. The next call's fresh lookup reads bit 1. The agent can still read the public balance. It cannot move a token.</p>
         <p class="walk-line">That refusal is the product.</p>`;
   return `<div class="walk" id="revoked-walkthrough">

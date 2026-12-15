@@ -14,8 +14,8 @@
  *
  * Implement the methods for the categories your implementation covers and
  * leave the rest as stubs. src/run.ts skips a category whose method only ever
- * throws NotImplementedError, names it in its output, and leaves it out of
- * report.json, so the claim is labeled a subset with the categories that ran.
+ * throws NotImplementedError, names it in its output, and marks each case
+ * skipped in report.json. Only the categories that ran enter the claim.
  * A method that answers any vector is reported in full, and every
  * NotImplementedError it throws counts as a mismatch.
  *
@@ -27,16 +27,19 @@
 
 import type {
   AdapterResult,
+  AgentDeploymentInput,
   AuditIntegrityInput,
   CardProofInput,
   ConformanceAdapter,
   DelegationChainInput,
   DidResolutionInput,
+  DidWebvhResolutionInput,
   EntityCardInput,
   NegotiationInput,
   SignedProofInput,
   SignedProofKeyInput,
   StatusListInput,
+  WorkloadIdentityInput,
 } from '../suite/types.js';
 
 /**
@@ -128,6 +131,11 @@ export class StarterAdapter implements ConformanceAdapter {
     throw new NotImplementedError('resolveDidWeb');
   }
 
+  /** TODO: verify the did:webvh log and resolve an authorized assertion key. */
+  async resolveDidWebvh(input: DidWebvhResolutionInput): Promise<AdapterResult> {
+    throw new NotImplementedError('resolveDidWebvh');
+  }
+
   /**
    * TODO: verify a stateless `org.kya-os/proof.v1` holder-of-key proof.
    * Reference: recomputes the detached JWS signature against `input.jwks`
@@ -148,7 +156,9 @@ export class StarterAdapter implements ConformanceAdapter {
    * immediately), then verifies it with `input.trustedIssuers`,
    * `input.cimdKeyProven`, and, when `input.accountability` is present, an
    * accountability verifier that recomputes the delegation chain
-   * (resourceOwner/resource/proofDid join) at the pinned `now`.
+   * (resourceOwner/resource/proofDid join) at the pinned `now`. Use
+   * `input.resolveDid` for lookups. Return the observed `report` on acceptance
+   * and rejection when vectors check more than the decision.
    */
   async verifyEntityCard(input: EntityCardInput): Promise<AdapterResult> {
     throw new NotImplementedError('verifyEntityCard');
@@ -179,5 +189,15 @@ export class StarterAdapter implements ConformanceAdapter {
    */
   async evaluateNegotiation(input: NegotiationInput): Promise<AdapterResult> {
     throw new NotImplementedError('evaluateNegotiation');
+  }
+
+  /** Optional. Return the verified deployment or the refusal code and transient flag. */
+  async verifyAgentDeployment(input: AgentDeploymentInput): Promise<AdapterResult> {
+    throw new NotImplementedError('verifyAgentDeployment');
+  }
+
+  /** Optional. Return the verified identity or the refusal code and transient flag. */
+  async verifyWorkloadIdentity(input: WorkloadIdentityInput): Promise<AdapterResult> {
+    throw new NotImplementedError('verifyWorkloadIdentity');
   }
 }

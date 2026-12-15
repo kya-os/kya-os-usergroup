@@ -10,6 +10,8 @@
  */
 import { DESCRIPTION, ORIGIN, TITLE } from "./constants.mjs";
 import { esc, pageShell } from "./html.mjs";
+import { guideHeader, explorer, adapter } from "./guide.mjs";
+import { quickstart } from "./quickstart.mjs";
 import { sectionsConformance } from "./program.mjs";
 import { sectionsRails, sectionsStandards } from "./rails.mjs";
 import { sectionsUseCases } from "./use-cases.mjs";
@@ -52,12 +54,14 @@ function contentPage({ title, description, path, hero, sections, modules, still 
   });
 }
 
-/** The overview: the two-line hook, how it works, the path, define-once + THE RAILS panel, explore (stats strip + six cards). */
-export function renderLandingHtml({ rendered, interopSorted }) {
+/** The overview starts with the authority demo and the Core quickstart. */
+export function renderLandingHtml({ rendered, interopSorted, verdicts }) {
   return pageShell({
     title: TITLE,
     headExtra: metaHead({ title: TITLE, description: DESCRIPTION, path: "/" }),
-    body: sectionsHome({ rendered, interopSorted }),
+    body: sectionsHome({ rendered, interopSorted, verdicts }),
+    modules: ["signature.js"],
+    still: true,
     current: "/",
   });
 }
@@ -65,7 +69,7 @@ export function renderLandingHtml({ rendered, interopSorted }) {
 /** The directory: the add-your-project strip, filterable registry rows, the on-ramps, the entry builder, and the submission paths. */
 export function renderBuildersHtml({ rendered, interopSorted, probes, verdicts }) {
   return contentPage({
-    title: `Builders · ${TITLE}`,
+    title: `Builders | ${TITLE}`,
     description: "Who builds on KYA-OS: implementations, services, integrations, templates, and examples - one PR to get listed.",
     path: "/builders/",
     // The directory's one moving part is the signature wave; the page holds
@@ -77,25 +81,23 @@ export function renderBuildersHtml({ rendered, interopSorted, probes, verdicts }
   });
 }
 
-/** The program, badge first: suite pin, the badge preview, what a verified claim gives you, the pipeline, levels, implementations. */
+/** Run the DIF suite first, then explain registration and evidence. */
 export function renderConformanceHtml({ rendered, verdicts }) {
   return contentPage({
-    title: `Conformance · ${TITLE}`,
-    description: "The KYA-OS conformance program: measured claims, independent re-runs, and the pinned vector suite.",
+    title: `Conformance | ${TITLE}`,
+    description: "Run the Core suite, search test vectors, connect your verifier and submit a reproducible claim.",
     path: "/conformance/",
-    hero: pageHero({
-      title: "CONFORMANCE",
-      lede: "What you get: a signed, revocable credential for exactly what the program observed, a badge that re-verifies against that credential every time it renders, and a listing that climbs the ladder in public. Measured, not asserted: the program attests exactly the bytes it re-runs against the published vector suite at your pinned commit.",
-    }),
-    sections: [sectionsConformance(rendered, verdicts)],
-    modules: ["badge-preview.js"],
+    hero: guideHeader(),
+    sections: [quickstart(), explorer(), adapter(), sectionsConformance(rendered, verdicts)],
+    modules: ["badge-preview.js", "explorer.js"],
+    still: true,
   });
 }
 
 /** The standards matrix, grouped by category, every row grounded and dated. */
 export function renderStandardsHtml({ interopSorted }) {
   return contentPage({
-    title: `Standards · ${TITLE}`,
+    title: `Standards | ${TITLE}`,
     description: "The KYA-OS standards rails: what the protocol provides, carries, and projects onto, with evidence per row.",
     path: "/standards/",
     hero: pageHero({
@@ -109,12 +111,12 @@ export function renderStandardsHtml({ interopSorted }) {
 /** The rails diagram: one identity in, one signed proof, every surface out. */
 export function renderRailsHtml({ interopSorted }) {
   return contentPage({
-    title: `Rails · ${TITLE}`,
+    title: `Rails | ${TITLE}`,
     description: "How KYA-OS sits underneath the protocols agents already speak: one signed proof, projected onto every registry, transport, and credential format.",
     path: "/rails/",
     hero: pageHero({
       title: "THE RAILS",
-      lede: "Define your agent's Entity Card once. KYA-OS projects it onto every discovery rail your agent needs, so the same identity shows up in MCP server.json, A2A agent cards, and NANDA AgentFacts without rewriting anything.",
+      lede: "Define your agent's Entity Card once. KYA-OS projects it onto every discovery rail your agent needs, so the same identity shows up in MCP server.json, A2A agent cards, and NANDA AgentFacts without rewriting&nbsp;anything.",
     }),
     sections: [sectionsRails(interopSorted)],
   });
@@ -123,7 +125,7 @@ export function renderRailsHtml({ interopSorted }) {
 /** Use-cases: REVOKED step by step (the runnable blueprint) and the recipe grid. */
 export function renderUseCasesHtml() {
   return contentPage({
-    title: `Use-cases · ${TITLE}`,
+    title: `Use-cases | ${TITLE}`,
     description: "What the KYA-OS primitives are for: the REVOKED on-chain kill switch, and the recipes waiting for a builder.",
     path: "/use-cases/",
     hero: pageHero({
@@ -142,7 +144,7 @@ export function renderUseCasesHtml() {
  * the _headers CSP pins its exact bytes by hash.
  */
 export function renderVerifyHtml() {
-  const title = `Verify · ${TITLE}`;
+  const title = `Verify | ${TITLE}`;
   return pageShell({
     title,
     headExtra: `${metaHead({

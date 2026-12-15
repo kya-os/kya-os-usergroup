@@ -51,6 +51,21 @@ export function loadSiteData() {
   return { errors, rendered, interopSorted, probes, credentialData: { programKeys, credentials, statusLists, allocations, entries } };
 }
 
+const dependencies = {
+  "kya-os-mcp": { label: "KYA-OS MCP SDK", detail: "Uses @kya-os/mcp or the reference implementation." },
+  "kya-os-schema": { label: "JSON schemas", detail: "Uses the published KYA-OS schemas directly." },
+  spec: { label: "KYA-OS specification", detail: "Builds on the written protocol, like an independent verifier." },
+};
+
+// Collapse the legacy spelling for display only. Keep registry files and builders.json intact.
+export function projectDependencies(keys) {
+  const ids = new Set(keys.map((key) => key === "kya-os" ? "spec" : key));
+  return [...ids].map((id) => {
+    if (!Object.hasOwn(dependencies, id)) throw new Error(`Missing dependency label for ${id}`);
+    return { id, ...dependencies[id] };
+  });
+}
+
 /** The rendered entries of one kind, in registry order. */
 export function byKind(entries, kind) {
   return entries.filter((entry) => entry.kind === kind);

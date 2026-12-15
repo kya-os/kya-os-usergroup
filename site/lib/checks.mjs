@@ -10,7 +10,8 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CONTEXT7_EXAMPLE_URL, PROMPTS, SUITE } from "./constants.mjs";
+import { CONTEXT7_EXAMPLE_URL, PROMPTS, SUITE, LEGACY_SUITE } from "./constants.mjs";
+import { directoryAnchor } from "../../scripts/lib/builder-entry.mjs";
 import { esc } from "./html.mjs";
 import { SNIPPETS, snippetById, snippetText } from "./snippets.mjs";
 
@@ -101,7 +102,7 @@ function visibleSnippetText(block) {
   // Split on line spans first (token spans nest inside them), then strip
   // every remaining tag per line - reconstruction beats fragile pairing. A
   // plain block (no line spans) is one line of stripped text.
-  const lines = block.includes('<span class="cl') ? block.split(/<span class="cl(?: hl)?(?: hl-add)?">/).slice(1) : [block];
+  const lines = block.includes('<span class="cl') ? block.split(/<span class="cl(?: hl)?">/).slice(1) : [block];
   return unescapeHtml(lines.map((chunk) => chunk.replace(/<[^>]+>/g, "")).join("\n"));
 }
 
@@ -152,57 +153,35 @@ export function assertCopyParity(pages) {
   }
 }
 
-/**
- * The home hero's migration hook: both README blocks sit inside the hero,
- * the After snippet still carries the two names the whole pitch rests on
- * (withKyaOs + NodeCryptoProvider - if README parity drifts, this is the
- * build failure to look at), and the real migrated server is linked.
- */
+/** The migration example is kept in the optional MCP disclosure. */
 export function assertMigrateHook(landingHtml) {
-  const hero = landingHtml.match(/<header class="hero fx">([\s\S]*?)<\/header>/)?.[1] ?? "";
+  const hero = landingHtml.match(/<details class="fold" id="integrate">([\s\S]*?)<\/details>/)?.[1] ?? "";
   for (const id of ["migrate-before", "migrate-code"]) {
-    assertBuild(hero.includes(`data-snippet="${id}"`), `the home hero must carry the "${id}" block`);
+    assertBuild(hero.includes(`data-snippet="${id}"`), `the migration example must carry the "${id}" block`);
   }
   const after = landingHtml.match(/<pre id="migrate-code"[^>]*>([\s\S]*?)<\/pre>/)?.[1] ?? "";
   for (const symbol of ["withKyaOs", "NodeCryptoProvider"]) {
-    assertBuild(after.includes(symbol), `the home hero After snippet lost "${symbol}" - README parity drifted`);
+    assertBuild(after.includes(symbol), `the migration example After snippet lost "${symbol}" - README parity drifted`);
   }
-  assertBuild(landingHtml.includes(`href="${CONTEXT7_EXAMPLE_URL}"`), "the home hero must link the context7 example migrated with exactly two lines");
+  assertBuild(landingHtml.includes(`href="${CONTEXT7_EXAMPLE_URL}"`), "the migration example must link the context7 example migrated with exactly two lines");
 }
 
-/**
- * The home page polish, on the dist bytes: the hero keeps the keyphrases the
- * pitch rests on; the path renders exactly three anchored steps, and every
- * in-site anchor link on the page (the path's three included) resolves to a
- * real id in the built target page - parsed from that page's bytes, so a
- * renamed section elsewhere fails the build here; and the owner's banned
- * vocabulary appears nowhere on the page.
- */
-const HOME_KEYPHRASES = [
-  "Verifiable identity, delegated authority, and signed proofs for AI agents.",
-  "<strong>verifiable cryptographic identity</strong>",
-  "<strong>signed receipt for every tool call</strong>",
-  "<strong>no logs to trust, nothing to impersonate.</strong>",
-];
 export const BANNED_COPY = /\b(certified|certifies|pinky|edge|live|compliance framework|trust matrix|validation engine|generate your badge|immediately|gRPC)\b/i;
 
 export function assertHomePolish(pages) {
   const landing = pages["index.html"];
-  for (const phrase of HOME_KEYPHRASES) {
-    assertBuild(landing.includes(phrase), `the home hero lost its keyphrase "${phrase}"`);
+  assertBuild(landing.includes(`href="#quickstart">Run ${SUITE.coreVectorCount} Core tests`), "Core action must match the pinned count");
+  assertBuild(landing.includes('href="/conformance/#adapter">Test your own verifier'), "missing verifier guide action");
+  assertBuild(landing.includes('<a href="/verify/">anyone can verify</a>'), "the homepage audit trail must link to the audit verifier");
+  for (const href of ["#quickstart", "/conformance/#vectors", "/conformance/#adapter", "/conformance/#how-verification-works"]) {
+    assertBuild(landing.includes(`href="${href}"`), `missing onboarding link ${href}`);
   }
-  const resolves = (href) => {
-    const [, page, id] = href.match(/^\/([a-z-]+)\/#(.+)$/) ?? [];
-    return page !== undefined && (pages[`${page}/index.html`] ?? "").includes(`id="${id}"`);
-  };
-  const path = landing.match(/<ol class="path">([\s\S]*?)<\/ol>/)?.[1] ?? "";
-  const steps = path.split("</li>").filter((chunk) => chunk.includes("<li>")).map((chunk) => chunk.match(/href="([^"]+)"/)?.[1] ?? "");
-  assertBuild(steps.length === 3, `the home path must render exactly three steps, found ${steps.length}`);
-  for (const href of steps) {
-    assertBuild(resolves(href), `home path step links "${href}", which is not a real anchor in its target page`);
-  }
-  for (const [, href] of landing.matchAll(/href="(\/[a-z-]+\/#[^"]+)"/g)) {
-    assertBuild(resolves(href), `the home page links "${href}", which is not a real anchor in its target page`);
+  // Check both pages and links from the directory, including tier queries.
+  for (const from of ["index.html", "conformance/index.html", "builders/index.html"]) {
+    for (const [, page, id] of pages[from].matchAll(/href="(?:\/([a-z-]+)\/)?(?:\?[^"]*)?#([^"]+)"/g)) {
+      const destination = page ? `${page}/index.html` : from;
+      assertBuild(pages[destination]?.includes(`id="${id}"`), `${from}: missing target ${destination}#${id}`);
+    }
   }
   const banned = landing.match(BANNED_COPY);
   assertBuild(banned === null, `banned home vocabulary "${banned?.[0]}" leaked into dist/index.html`);
@@ -213,11 +192,11 @@ export function assertHomePolish(pages) {
  * the live registry numbers, recomputed here from the shaped entries - never
  * through the renderer's own math.
  */
-export function assertLadderReadout(landingHtml, rendered) {
+export function assertLadderReadout(landingHtml, rendered, verdicts) {
   const inVerification = rendered.filter((entry) => entry.conformance?.status === "in-verification").length;
-  const verified = rendered.filter((entry) => entry.conformance?.status === "verified").length;
+  const verified = rendered.filter((entry) => verdicts.get(entry.slug)?.state === "verified").length;
   assertBuild(
-    landingHtml.includes(`<b>${inVerification}</b> in verification &middot; <b>${verified}</b> verified`),
+    landingHtml.includes(`<b>${inVerification}</b> in verification, <b>${verified}</b> verified`),
     `the home stats strip must show the live per-rung counts (${inVerification} in verification, ${verified} verified)`,
   );
 }
@@ -279,7 +258,7 @@ export function assertProbeHonesty(pages, rendered, probes) {
  */
 export function assertFoundingCohort(buildersHtml, rendered) {
   for (const entry of rendered) {
-    const start = buildersHtml.indexOf(`id="${entry.slug}"`);
+    const start = buildersHtml.indexOf(`id="${directoryAnchor(entry.slug)}"`);
     assertBuild(start !== -1, `no directory row found for "${entry.slug}"`);
     const row = buildersHtml.slice(start, buildersHtml.indexOf("</details>", start));
   }
@@ -298,17 +277,24 @@ export function assertFoundingCohort(buildersHtml, rendered) {
 export function assertSuitePinAgreement(repoRoot) {
   const read = (path) => readFileSync(join(repoRoot, path), "utf8");
 
-  const fetchSuitePath = "conformance/starter/scripts/fetch-suite.mjs";
-  const fetchSuite = read(fetchSuitePath);
-  const expectedHash = fetchSuite.match(/const EXPECTED_VECTOR_SET_HASH =\s*'([^']+)'/)?.[1];
-  assertBuild(
-    expectedHash === SUITE.vectorSetHash,
-    `${fetchSuitePath}: EXPECTED_VECTOR_SET_HASH (${expectedHash}) does not match SUITE.vectorSetHash`,
-  );
-  assertBuild(
-    /const PINNED_COMMIT = '[0-9a-f]{40}';/.test(fetchSuite),
-    `${fetchSuitePath}: PINNED_COMMIT (a 40-hex commit SHA) is missing - the harness must be fetched at a commit, not a tag`,
-  );
+  const catalog = JSON.parse(read("site/assets/vectors.json"));
+  for (const key of ["commit", "suiteVersion", "vectorCount", "coreVectorCount", "adversarialVectorCount", "vectorSetHash", "coreVectorSetHash"]) {
+    assertBuild(catalog[key] === SUITE[key], `Starter pin differs from explorer: ${key}`);
+  }
+  assertBuild(catalog.release === SUITE.ref && SUITE.ref === `v${SUITE.packageVersion}`, "starter release and explorer disagree");
+  const schema = JSON.parse(read("registry/schema/builder.schema.json"));
+  assertBuild(schema.$defs.tierVersion.const === SUITE.version, "registry must recognize the current tiered version");
+  for (const tier of ["core", "adversarial", "all"]) {
+    const rows = catalog.vectors.filter((v) => tier === "all" || v.tier === tier);
+    const categories = [...new Set(rows.map((v) => v.category))].sort();
+    const rule = schema.$defs[`tier-${tier}`];
+    assertBuild(JSON.stringify(rule.items.enum) === JSON.stringify(categories) && rule.maxItems === categories.length - 1,
+      `registry category list differs from the ${tier} tier`);
+    if (tier === "all") assertBuild(categories.length === SUITE.categories, "incorrect category count");
+  }
+  for (const path of ["conformance/README.md", "conformance/starter/README.md"]) {
+    assertBuild(read(path).includes(SUITE.coreVectorSetHash), `${path}: Core hash differs from starter`);
+  }
 
   const programReadme = "conformance/README.md";
   assertBuild(read(programReadme).includes(SUITE.vectorSetHash), `${programReadme}: the vector-set hash does not match SUITE.vectorSetHash`);
@@ -326,8 +312,8 @@ export function assertSuitePinAgreement(repoRoot) {
 
   const mintPath = "workers/badge/fixtures/mint.mjs";
   const mint = read(mintPath);
-  assertBuild(mint.includes(`suiteVersion: "${SUITE.version}"`), `${mintPath}: suiteVersion does not match SUITE.version (${SUITE.version})`);
-  assertBuild(mint.includes(`vectorSetHash: "${SUITE.vectorSetHash}"`), `${mintPath}: vectorSetHash does not match SUITE.vectorSetHash`);
+  assertBuild(mint.includes(`suiteVersion: "${LEGACY_SUITE.version}"`), `${mintPath}: legacy suite version changed (${LEGACY_SUITE.version})`);
+  assertBuild(mint.includes(`vectorSetHash: "${LEGACY_SUITE.vectorSetHash}"`), `${mintPath}: legacy hash changed`);
 }
 
 

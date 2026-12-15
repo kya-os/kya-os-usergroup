@@ -11,7 +11,8 @@ body:
     attributes:
       value: |
         The program re-runs your suite at the pinned commit and attests exactly what it observes - no more, no less.
-        Every field below comes from your `claim.json`; the [conformance starter](https://github.com/kya-os/kya-os-usergroup/tree/main/conformance/starter) generates it with `npm run claim`.
+        Copy the tier, scope and hashes from `claim.json`. The [conformance starter](https://github.com/kya-os/kya-os-usergroup/tree/main/conformance/starter) generates it with `npm run claim`.
+        Use the same tier in the run, claim and registry entry. Earlier submissions keep the pin and scope they used.
         Once this issue is open, set your registry entry's `conformance.status` to `in-verification` with this issue as `evidenceUrl` (see [CONTRIBUTING.md](https://github.com/kya-os/kya-os-usergroup/blob/main/CONTRIBUTING.md)).
   - type: input
     id: implementation-name
@@ -55,10 +56,22 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: tier
+    attributes:
+      label: Test tier
+      description: Choose the tier recorded in claim.json. Only all includes both Core and every additional case.
+      options:
+        - core
+        - adversarial
+        - all
+        - Legacy v1 (no tier)
+    validations:
+      required: true
+  - type: dropdown
     id: scope
     attributes:
       label: Scope
-      description: A subset claim covers exactly the categories it names and never rounds up to the bare level.
+      description: Full means every case in the selected tier. A subset covers only the complete categories it names.
       options:
         - full
         - subset
@@ -68,30 +81,36 @@ body:
     id: categories
     attributes:
       label: Categories
-      description: "Required for a subset claim: exactly the vector categories your run covered. A full claim covers all nine."
-      placeholder: signed-proof, delegation-chain
+      description: "For a subset, list the sorted categories from claim.json. Leave blank for full."
+      placeholder: delegation-chain, signed-proof
   - type: input
     id: suite-version
     attributes:
       label: suiteVersion
       description: The suite version your run pinned (`suite.suiteVersion` in claim.json).
-      placeholder: 1.0.0
+      placeholder: "1.18.0"
     validations:
       required: true
   - type: input
     id: vector-set-hash
     attributes:
       label: vectorSetHash
-      description: The vector-set hash your fetch verified (`suite.vectorSetHash` in claim.json, from suite/manifest.json).
-      placeholder: "sha256:<from suite/manifest.json>"
+      description: Copy suite.vectorSetHash from claim.json. Core uses the Core hash. Adversarial and all use the full hash.
+      placeholder: "sha256:<from claim.json>"
     validations:
       required: true
+  - type: input
+    id: core-exclusion-hash
+    attributes:
+      label: Core hash excluded from the Adversarial run
+      description: Required only for adversarial. Copy suite.coreVectorSetHash from claim.json to identify the cases excluded from the full suite.
+      placeholder: "sha256:<from claim.json>"
   - type: textarea
     id: report
     attributes:
-      label: Report JSON
-      description: Your full claim.json (or report.json), verbatim.
-      render: json
+      label: Claim evidence
+      description: Attach claim.json or link the complete file at a public, immutable URL. A legacy submission may use its original report. Check that the file contains no credentials or private data.
+      placeholder: "https://github.com/your-org/your-project/blob/<commit>/evidence/claim.json"
     validations:
       required: true
   - type: textarea
@@ -100,8 +119,8 @@ body:
       label: How to reproduce the run
       description: The commands the program runs from a fresh clone at the pinned commit to reproduce your report.
       placeholder: |
-        npm install
+        npm ci
         npm run fetch-suite
-        npm run conformance
+        npm run conformance -- --tier core
     validations:
       required: true

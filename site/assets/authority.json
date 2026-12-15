@@ -1,0 +1,49 @@
+{
+  "delegation-chain/valid-two-hop-attenuated": {
+    "serverDid": "did:web:server.example.com",
+    "grant": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"greeting:read\"]},\"createdAt\":1750000000000,\"id\":\"del-interm-agent\",\"issuerDid\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\",\"parentId\":\"del-root-interm\",\"scopes\":[\"greeting:read\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"urn:uuid:del-interm-agent\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "xTR4bt4tdI7TyBritdb_i1sxUNcu3XIHCXwIYhAR2hM",
+      "signature": "wqJURg8SBHm6ImLIGLEarl1rZZjesI516FnxdhhGP7giHPEMw0rNZXhev3xPXf59meDK_ax_OV6p1L95oslmBA"
+    },
+    "parent": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"greeting:read\",\"greeting:write\"]},\"createdAt\":1750000000000,\"id\":\"del-root-interm\",\"issuerDid\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"scopes\":[\"greeting:read\",\"greeting:write\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\"},\"id\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\"},\"id\":\"urn:uuid:del-root-interm\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "gnz5u7kacgp3S3utQ1RZbjXq0r34dTlcx9JkQhMl0tY",
+      "signature": "sUuExmsZaP5wSTLbJExWh9z3PZHWZcjUEf7Bh_DwQ0Fedvz1t3QBqAB0BUqNzXPmQrWiHcCwMxte13Oytj58Cw"
+    }
+  },
+  "delegation-chain/scope-widening": {
+    "serverDid": "did:web:server.example.com",
+    "grant": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"admin:all\"]},\"createdAt\":1750000000000,\"id\":\"del-widening-child\",\"issuerDid\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\",\"parentId\":\"del-root-interm\",\"scopes\":[\"admin:all\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"urn:uuid:del-widening-child\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "xTR4bt4tdI7TyBritdb_i1sxUNcu3XIHCXwIYhAR2hM",
+      "signature": "ClmCvX-rpkZHlnc1MAcONjOM0EkoaWxmF8aIEiXydTX0cOGHpJ90Jb5lVw7CS7aSDKFPxY5CYqIhKmQctb8SAA"
+    },
+    "parent": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"greeting:read\",\"greeting:write\"]},\"createdAt\":1750000000000,\"id\":\"del-root-interm\",\"issuerDid\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"scopes\":[\"greeting:read\",\"greeting:write\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\"},\"id\":\"did:key:z6Mksj4mSesS8ZQQ6MzKB6KBo8EGgmqxqmyGvWaXVsKfCP62\"},\"id\":\"urn:uuid:del-root-interm\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "gnz5u7kacgp3S3utQ1RZbjXq0r34dTlcx9JkQhMl0tY",
+      "signature": "sUuExmsZaP5wSTLbJExWh9z3PZHWZcjUEf7Bh_DwQ0Fedvz1t3QBqAB0BUqNzXPmQrWiHcCwMxte13Oytj58Cw"
+    }
+  },
+  "status-list/revoked-credential": {
+    "serverDid": "did:web:server.example.com",
+    "grant": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialStatus\":{\"id\":\"https://status.example.com/revocation/v1#42\",\"statusListCredential\":\"https://status.example.com/revocation/v1\",\"statusListIndex\":\"42\",\"statusPurpose\":\"revocation\",\"type\":\"StatusList2021Entry\"},\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"greeting:read\"]},\"createdAt\":1750000000000,\"id\":\"del-revoked\",\"issuerDid\":\"did:key:z6MknM48rRJa8wRf3qsBfVhQib9A5douGTrKeHPqyUhb1tdU\",\"scopes\":[\"greeting:read\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6MkmWzGFUw6PYoBvuLdEAJEsH2edRyFpaBNws5YYZ9QhJSm\"},\"id\":\"did:key:z6MkmWzGFUw6PYoBvuLdEAJEsH2edRyFpaBNws5YYZ9QhJSm\"},\"id\":\"urn:uuid:del-revoked\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6MknM48rRJa8wRf3qsBfVhQib9A5douGTrKeHPqyUhb1tdU\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "dUaLcKWi6FCjMUtJURtqmX205W1-2ua3y3XjJnT_zE8",
+      "signature": "RTu9zZ0J9MJqmvuYRcokqMBtxvoixOv5UYtzGsfIVrHAWsVQj6DLpl1l1MVAqDUba5vWK3A9r-ckpyLm2Dr2AA"
+    },
+    "list": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://w3id.org/vc/status-list/2021/v1\"],\"credentialSubject\":{\"encodedList\":\"uH4sIAAAAAAAAE-3BMQEAAAjAoB0GsX9KY_gANbUBAAAAAAAAAAAAAAAAAAAAjw6TJwrvAEAAAA\",\"id\":\"https://status.example.com/revocation/v1#list\",\"statusPurpose\":\"revocation\",\"type\":\"StatusList2021\"},\"id\":\"https://status.example.com/revocation/v1\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6MknM48rRJa8wRf3qsBfVhQib9A5douGTrKeHPqyUhb1tdU\",\"type\":[\"VerifiableCredential\",\"StatusList2021Credential\"]}",
+      "key": "dUaLcKWi6FCjMUtJURtqmX205W1-2ua3y3XjJnT_zE8",
+      "signature": "HhEaGuZSaN8tR1vLocnLBCl4b-bu4MTifBgZKjWvyO0gBUfk_Y6EaxLZ8JNVZh958vx-OFt2OxbuxuO1psLjAw"
+    }
+  },
+  "delegation-chain/tampered-signature": {
+    "serverDid": "did:web:server.example.com",
+    "grant": {
+      "message": "{\"@context\":[\"https://www.w3.org/2018/credentials/v1\",\"https://schema.kya-os.org/v1/protocol/delegation/context/v1.0.0\"],\"credentialSubject\":{\"delegation\":{\"constraints\":{\"audience\":\"did:web:server.example.com\",\"scopes\":[\"greeting:read\"]},\"createdAt\":1750000000000,\"id\":\"del-root-agent\",\"issuerDid\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"scopes\":[\"greeting:read\"],\"status\":\"active\",\"subjectDid\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"did:key:z6MkhVEq9FMMUhqy1GxZSadKLBNXrf5qmD6JkpqTLhygaBs4\"},\"id\":\"urn:uuid:del-root-agent\",\"issuanceDate\":\"2026-01-01T00:00:00.000Z\",\"issuer\":\"did:key:z6MkoEdaK8i7tnjyMXkKvTZ9WPpmyE6VGpDaf7MtTo3h83dF\",\"type\":[\"VerifiableCredential\",\"DelegationCredential\"]}",
+      "key": "gnz5u7kacgp3S3utQ1RZbjXq0r34dTlcx9JkQhMl0tY",
+      "signature": "AA_RMpf68uTf4IA8pj6ZXVJCDqXgNnDesWMwbrVsen3FUnw0iKsQeeJ2VEGWrroyPWQSUKZIkXfbWAUoD1tXCw"
+    }
+  }
+}

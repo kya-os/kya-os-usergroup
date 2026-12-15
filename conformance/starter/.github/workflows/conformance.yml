@@ -3,6 +3,12 @@ name: conformance
 on:
   push:
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Test scope (Adversarial runs the additional cases only)
+        type: choice
+        options: [core, adversarial, all]
+        default: core
 
 permissions:
   contents: read
@@ -10,6 +16,9 @@ permissions:
 jobs:
   conformance:
     runs-on: ubuntu-latest
+    env:
+      CLAIM_TIER: ${{ inputs.tier || vars.CLAIM_TIER || 'core' }}
+      CLAIM_SCOPE: ${{ vars.CLAIM_SCOPE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,38 +30,49 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Fetch the pinned suite (verifies the vector-set hash)
-        run: node scripts/fetch-suite.mjs
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Fetch and verify the pinned Core and full suite
+        run: npm run fetch-suite
+
+      - name: Check report coverage rules
+        run: node --test tests/coverage.test.mjs tests/suite.integration.mjs
 
       - name: Typecheck
         run: npm run typecheck
-
-      - name: Build
-        run: npm run build
 
       # The runner skips categories whose adapter method is still a
       # NotImplementedError stub, so the run gates the job as soon as any
       # method is implemented, over the categories it covers. Exit 3 means none
       # is implemented yet: informational until then, unless the repo variable
-      # REPORT_EXPECTED is 'true' (e.g. a bring-your-own-harness setup that
-      # commits its own runner step).
+      # REPORT_EXPECTED is 'true' or CLAIM_SCOPE requires a specific scope.
       - name: Run conformance
         id: run
         env:
           REPORT_EXPECTED: ${{ vars.REPORT_EXPECTED }}
         run: |
           set +e
-          node dist/src/run.js
+          npm run conformance
           code=$?
           set -e
-          if [ "$code" -eq 3 ] && [ "$REPORT_EXPECTED" != "true" ]; then
-            echo "No adapter method is implemented yet, so there is nothing to gate."
+          if [ "$code" -eq 3 ] && [ "$REPORT_EXPECTED" != "true" ] && [ -z "$CLAIM_SCOPE" ]; then
+            echo "No method ran for $CLAIM_TIER. Configure REPORT_EXPECTED to require a result."
             exit 0
           fi
           if [ "$code" -eq 0 ]; then echo "matched=true" >> "$GITHUB_OUTPUT"; fi
           exit "$code"
+
+      - name: Confirm requested coverage even when no claim is published
+        if: steps.run.outputs.matched == 'true' && vars.CLAIM_SCOPE != ''
+        run: |
+          node --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs';
+          import { validateCoverage } from './scripts/coverage.mjs';
+          import { verifySuite } from './scripts/verify-suite.mjs';
+          const { manifest, vectors } = verifySuite(process.cwd());
+          const report = JSON.parse(readFileSync('report.json'));
+          validateCoverage(report, { ...manifest, vectors }, {
+            tier: process.env.CLAIM_TIER, scope: process.env.CLAIM_SCOPE,
+          });
+          EOF
 
       # Emits claim.json only from a fully matching run, and only when the repo
       # variables CLAIM_SUBJECT and CLAIM_LEVEL are configured. make-claim
@@ -64,7 +84,6 @@ jobs:
         env:
           CLAIM_SUBJECT: ${{ vars.CLAIM_SUBJECT }}
           CLAIM_LEVEL: ${{ vars.CLAIM_LEVEL }}
-          CLAIM_SCOPE: ${{ vars.CLAIM_SCOPE }}
 
       - name: Job summary
         if: always()
@@ -76,12 +95,14 @@ jobs:
           if (existsSync('suite/manifest.json')) {
             const m = read('suite/manifest.json');
             lines.push(`Suite: \`${m.package}@${m.packageVersion}\` at \`${m.ref}\` (${m.vectorCount} vectors, ${m.categories.length} categories)`);
-            lines.push(`Vector-set hash: \`${m.vectorSetHash}\``);
+            lines.push(`Full hash: \`${m.vectorSetHash}\``);
+            lines.push(`Core hash: \`${m.coreVectorSetHash}\``);
           }
           if (existsSync('report.json')) {
             const r = read('report.json');
-            lines.push('', `Report: **${r.passed}/${r.total} matched** (adapter: ${r.adapter})${r.allMatched ? '' : ' - NOT submission-ready'}`);
-            lines.push(`Categories run: ${[...new Set(r.results.map((x) => x.category))].join(', ')}`);
+            lines.push('', `Tier: **${r.tier}**. ${r.passed}/${r.total} matched, ${r.failed} failed, ${r.skipped} skipped.${r.skipped ? ' Subset only.' : ''}`);
+            const ran = r.results.filter((x) => x.actual !== 'skipped');
+            lines.push(`Categories run: ${[...new Set(ran.map((x) => x.category))].join(', ')}`);
           } else {
             lines.push('', 'No report.json was produced.');
           }
@@ -92,10 +113,12 @@ jobs:
             lines.push(`| implementation | ${c.implementation.name}@${c.implementation.version} |`);
             lines.push(`| commit | \`${c.implementation.digest.gitCommit}\` |`);
             lines.push(`| level | ${c.level} |`);
+            lines.push(`| tier | ${c.tier} |`);
             lines.push(`| scope | ${c.scope} |`);
             lines.push(`| categories | ${c.categories.join(', ')} |`);
             lines.push(`| suite | ${c.suite.package}@${c.suite.packageVersion} |`);
             lines.push(`| vectorSetHash | \`${c.suite.vectorSetHash}\` |`);
+            if (c.suite.coreVectorSetHash) lines.push(`| minus Core | \`${c.suite.coreVectorSetHash}\` |`);
             lines.push(`| ranAt | ${c.ranAt} |`);
           } else {
             lines.push('', 'No claim.json was produced (adapter stubbed, run failing, or CLAIM_SUBJECT/CLAIM_LEVEL repo variables unset).');

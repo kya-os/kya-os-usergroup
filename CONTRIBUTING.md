@@ -1,36 +1,36 @@
 # Contributing
 
-Thanks for building on KYA-OS.
-This repo exists so you can list yourself: the whole contribution surface is one JSON file and one pull request.
-The fastest path is the prefilled link in the [README](README.md#1-the-prefilled-link-fastest) (or the **[Add your project ->]** button on the site); everything below is the same flow done by hand, plus the field reference.
-
 ## Add your project to the registry
+
+[Open the listing form](https://builders.kya-os.org/builders/#build-entry) and enter your project name, public HTTPS URL, type and description. The form generates `slug` and `listedAt`. If your source is private, use a homepage or public docs and omit `repo`. You can list a project without a conformance claim.
+
+Choose **Request listing on GitHub** to open a public issue draft containing your JSON. Check that everything is safe to share before submitting it on GitHub. A maintainer reviews requests against the [entry criteria](#entry-review-criteria). An issue does not automatically create a pull request or guarantee a listing. Publishing requires a reviewed pull request with DCO sign-off on every commit.
+
+To submit your own pull request, follow the steps below.
 
 ### 1. Fork and branch
 
 Fork [kya-os/kya-os-usergroup](https://github.com/kya-os/kya-os-usergroup) and create a branch.
-(The prefilled link does this for you.)
 
 ### 2. Add your entry
 
-Copy the template:
+Download or copy the JSON from the form into `registry/builders/<slug>.json`. You can also use the [GitHub editor template](README.md#open-your-own-pull-request) or copy the local example and replace every field.
 
 ```sh
-cp registry/builders/example-builder.json registry/builders/<your-slug>.json
+cp registry/builders/example-builder.json registry/builders/my-project.json
 ```
 
-Fill in your details.
-Every entry must conform to [`registry/schema/builder.schema.json`](registry/schema/builder.schema.json):
+Each entry must follow the [builder schema](registry/schema/builder.schema.json).
 
 | Field | Required | Rules |
 | --- | --- | --- |
 | `name` | yes | 1-80 characters |
-| `slug` | yes | `^[a-z0-9-]{2,40}$`, must equal the filename (`<slug>.json`), unique across builders AND interop - convention: your repo name, lowercased |
+| `slug` | yes | 2–40 lowercase letters, digits or hyphens, unique across builders and interop. Use `<slug>.json` as the filename |
 | `description` | yes | 280 characters max |
-| `homepage` | yes | `https://` URL |
-| `repo` | no | `https://` URL |
+| `homepage` | yes | public HTTPS link to your project or docs |
+| `repo` | no | public HTTPS source repository URL |
 | `kind` | yes | one of `implementation`, `service`, `template`, `example`, `integration`, `marketplace` (see below) |
-| `buildsOn` | no | which KYA-OS repos you build on: `kya-os-mcp` (the reference implementation - also the right slug if you consume the `@kya-os/mcp` npm package), `kya-os-schema` (the published schemas at schema.kya-os.org), `kya-os` (the spec text), `spec` (protocol-level work). List what you build ON, not yourself - a project that is one of these repos lists only its upstreams |
+| `buildsOn` | no | one or more [KYA-OS dependencies](#choosing-buildson) |
 | `standards` | no | interop-registry slugs you exercise; each must exist as `registry/interop/<slug>.json` |
 | `conformance` | no | a conformance claim (see below) |
 | `probeUrl` | no | `https://` URL of your live MCP endpoint; `service` and `implementation` kinds only (see below) |
@@ -38,14 +38,27 @@ Every entry must conform to [`registry/schema/builder.schema.json`](registry/sch
 | `contact` | no | object with `email` and/or `github` and `press-email` |
 | `listedAt` | yes | date added, `YYYY-MM-DD` |
 
-No other properties are allowed.
-The template entry (`example-builder.json`) stays in the repo and is never rendered on the site; do not edit it, copy it.
+Omit unused fields. The site excludes `example-builder.json` from the directory, so leave the original template in place.
+
+### Choosing `buildsOn`
+
+List only what your project uses directly. You can select more than one option or omit `buildsOn` entirely.
+
+- `kya-os-mcp` for the reference implementation, including the `@kya-os/mcp` package.
+- `kya-os-schema` for the published [JSON schemas](https://schema.kya-os.org).
+- `spec` for work based directly on the KYA-OS specification, including independent implementations.
+
+An independent verifier can use `"kind": "implementation"` and `"buildsOn": ["spec"]`. Running the conformance suite alone does not make the MCP SDK a dependency.
+
+These choices can overlap. If you use the SDK and also validate data directly against the published schemas, include `"buildsOn": ["kya-os-mcp", "kya-os-schema"]`.
+
+Older listings with `kya-os`, `spec` or both remain valid. The directory shows them once as **KYA-OS specification**. New listings use `spec`.
 
 ### Picking your `kind`
 
-`kind` decides which section of the site renders you:
+Choose the type that best describes what you ship.
 
-- **`implementation`** - you implement the protocol itself (an SDK, a library, an independent verifier). Renders under `#builders`, and this is the kind that usually carries a `conformance` claim.
+- **`implementation`** - you implement the protocol itself (an SDK, a library, an independent verifier).
 - **`service`** - you run something live that speaks KYA-OS (a hosted server, a demo endpoint) or hosts KYA-OS artifacts at stable URLs (a schema host, a registry). Include the live URL as `homepage`.
 - **`integration`** - you wire KYA-OS into another product or ecosystem.
 - **`marketplace`** - you list or distribute KYA-OS-speaking agents/servers.
@@ -59,15 +72,18 @@ A `conformance` block states what you proved against the [pinned vector suite](c
 ```json
 "conformance": {
   "level": "L1",
+  "tier": "core",
   "scope": "subset",
   "categories": ["signed-proof"],
-  "suiteVersion": "1.0.0",
+  "suiteVersion": "1.18.0",
   "status": "in-verification",
   "evidenceUrl": "https://github.com/kya-os/kya-os-usergroup/issues/123"
 }
 ```
 
-- `scope: "subset"` requires `categories` - a subset never renders as a bare level.
+- Copy `tier` from the starter claim. Suite 1.18.0 accepts `core` (86 cases), `adversarial` (581 additional cases only) and `all` (667 combined). Your protocol level is independent of the tier.
+- Set `scope` to `full` only when the entire selected tier passed. Omit `categories` on a full registry entry. For `subset`, list the covered categories in sorted order. Each one must pass every case in that tier.
+- Keep pre-tier claims at their original version without a `tier`. Moving to the new release requires a fresh run and submission.
 - `status` starts at `self-reported`; it becomes `in-verification` when your [submission issue](https://github.com/kya-os/kya-os-usergroup/issues/new?template=conformance_submission.yml) is open on this repo.
   (Claims already in flight as issues on the spec repo remain valid `evidenceUrl` targets; new submission issues open here.)
 - **You never set `verified` yourself.**
@@ -80,7 +96,7 @@ A `conformance` block states what you proved against the [pinned vector suite](c
   A suspension (a dispute under review) needs no entry change: the build reads the suspension bit and renders the claim as `under appeal` until it is resolved.
 - `evidenceUrl` (optional, strongly recommended) is the public record grounding a non-verified claim - your submission issue or verification thread.
   The site renders `self-reported` and `in-verification` chips as links to it, so put it on the entry as soon as the issue exists.
-- Run the suite first: the [conformance starter](conformance/starter/) takes you from an existing implementation to a submission-ready `claim.json` in under an hour.
+- Run the suite first: the [conformance starter](conformance/starter/) generates `claim.json` from your implementation’s report and tested commit.
 
 ### Proving live enforcement (`probeUrl`)
 
@@ -93,22 +109,27 @@ An endpoint that serves the bare request renders as `open (no proof required)` -
 npm test
 ```
 
-This runs `scripts/validate.mjs` (structural validation of every entry in both registries), `site/build-pages.mjs` (the site must render, and it regenerates `workers/badge/generated-allowlist.mjs` - commit it if it changed), and the badge worker tests.
-There are no dependencies to install; Node 20+ is all you need.
+Run this from the repository root with Node.js 20+ and no dependency install. It validates both registries, builds the site, and runs the badge and conformance tests. Check the generated `workers/badge/generated-allowlist.mjs` and include any changes with your entry.
 
 ### 4. Open a pull request
 
-- Sign off every commit for the [Developer Certificate of Origin](DCO): `git commit -s`.
-- Fill in the pull request template checklist.
+Sign off every commit for the [Developer Certificate of Origin](DCO). Replace `my-project` with your slug.
+
+```sh
+git add registry/builders/my-project.json workers/badge/generated-allowlist.mjs
+git commit -s -m "feat(registry): list My Project"
+```
+
+Push your branch and complete the pull request checklist.
 
 ### 5. CI validates
 
 The `validate` workflow runs the same validation and build on your PR.
-A red check means your entry does not conform; the log lists every error per file.
+If a check fails, open its log for details.
 
 ### 6. Review and merge
 
-A maintainer reviews your entry against the criteria below and merges it.
+A maintainer reviews your entry against the criteria below and may request changes before merging.
 
 ### 7. Auto-deploy
 

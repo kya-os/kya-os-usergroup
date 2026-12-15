@@ -6,46 +6,37 @@
  * contract the copy-to-agent prompts have).
  *
  * PARITY SOURCE: the reference implementation, decentralized-identity/
- * kya-os-mcp at origin/main. The migrate pair is verbatim from its README
- * section "Migrate any MCP server in 2 lines" (the two "+1 line" comments
- * mark the entire delta from a stock MCP server); every export name and
+ * kya-os-mcp at origin/main. The migration lines come from its README
+ * section "Migrate any MCP server in 2 lines". Every export name and
  * import path in the other snippets exists in that tree.
  *
  * Shape: `lines` is [[text, added]] for highlighted TypeScript (added lines
  * render with the diff gutter); `text` is a plain snippet. snippetText()
  * gives the clipboard bytes for either.
  */
+import { commands, tiers } from "./suite.mjs";
 import { ENTRY_TEMPLATE, ORIGIN } from "./constants.mjs";
 import { VERIFIER_PACKAGE } from "./vendor.mjs";
 
-/** The "before" block: a standard MCP server with no identity or proofs. */
-export const MIGRATE_BEFORE = {
-  id: "migrate-before",
-  lines: [
-    ["import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';", false],
-    ["", false],
-    ["const server = new McpServer({ name: 'my-server', version: '1.0.0' });", false],
-    ["", false],
-    ["server.registerTool('greet', { description: 'Say hello' }, async (args) => ({", false],
-    ["  content: [{ type: 'text', text: `Hello, ${args.name}!` }],", false],
-    ["}));", false],
-  ],
-};
-
-/** The "after" block: every tool response now carries a signed proof. */
+/** The two highlighted lines are the only change to the existing server. */
 export const MIGRATE_AFTER = {
   id: "migrate-code",
   lines: [
     ["import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';", false],
-    ["import { withKyaOs, NodeCryptoProvider } from '@kya-os/mcp';  // +1 line", true],
+    ["import { withKyaOs, NodeCryptoProvider } from '@kya-os/mcp';", true],
     ["", false],
     ["const server = new McpServer({ name: 'my-server', version: '1.0.0' });", false],
-    ["await withKyaOs(server, { crypto: new NodeCryptoProvider() }); // +1 line", true],
+    ["await withKyaOs(server, { crypto: new NodeCryptoProvider() });", true],
     ["", false],
-    ["server.registerTool('greet', { description: 'Say hello' }, async (args) => ({", false],
-    ["  content: [{ type: 'text', text: `Hello, ${args.name}!` }],", false],
-    ["}));", false],
+    ["server.registerTool('greet', { description: 'Say hello' },", false],
+    ["  async () => ({ content: [{ type: 'text', text: 'Hello!' }] })", false],
+    [");", false],
   ],
+};
+
+export const MIGRATE_BEFORE = {
+  id: "migrate-before",
+  lines: MIGRATE_AFTER.lines.filter(([, added]) => !added),
 };
 
 /**
@@ -163,13 +154,39 @@ export const CONSENT_PROTECTION = {
  */
 export const AUDIT_VERIFY_CLI = {
   id: "audit-verify-cli",
+  language: "shell",
   lines: [
     [`npx -p @kya-os/mcp@${VERIFIER_PACKAGE.version} kya-audit verify bundle.json \\`, false],
     ["  --policy policy.json --keys keys.json", false],
   ],
 };
 
-export const SNIPPETS = [MIGRATE_BEFORE, MIGRATE_AFTER, ENTRY_PREVIEW, BADGE_EMBED, CARD_PROJECTIONS, REVOKED_VERIFY, REVOKED_VERDICT, CONSENT_GATE, CONSENT_PROTECTION, AUDIT_VERIFY_CLI];
+// A deliberately small comparison. Only the selected did:key cases run.
+export const CHECK_KEY = {
+  id: "check-key",
+  text: `import { loadVectors, filterVectorsByTier } from "./conformance/loader.js";
+import { acceptsDidKey } from "./my-resolver.js";
+
+const core = filterVectorsByTier(loadVectors(), "core");
+const keys = core.filter(v => v.category === "did-key-resolution");
+if (!keys.length) throw new Error("No DID key cases found");
+
+for (const { id, input, expected } of keys) {
+  const { did } = input as { did: string };
+  const accepted = await acceptsDidKey(did);
+  if (typeof accepted !== "boolean") throw new Error(id);
+  const actual = accepted ? "pass" : "fail";
+  console.log(id, { expected, actual });
+  if (actual !== expected) process.exitCode = 1;
+}`,
+};
+
+export const STARTER_RUNS = tiers.map(({ flag }) => ({
+  id: `starter-${flag}`,
+  text: `npm run conformance -- --tier ${flag}`,
+}));
+
+export const SNIPPETS = [...commands, ...STARTER_RUNS, CHECK_KEY, MIGRATE_BEFORE, MIGRATE_AFTER, ENTRY_PREVIEW, BADGE_EMBED, CARD_PROJECTIONS, REVOKED_VERIFY, REVOKED_VERDICT, CONSENT_GATE, CONSENT_PROTECTION, AUDIT_VERIFY_CLI];
 
 /** The plain-text bytes of a snippet: what the clipboard receives. */
 export function snippetText(snippet) {

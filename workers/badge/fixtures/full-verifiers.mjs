@@ -48,7 +48,7 @@ export const each = (worlds, verdict) => Object.fromEntries(Object.keys(worlds).
  * verdict is shown as it is, its whole reason included, so the failure says
  * what each verifier did instead.
  */
-export function assertVerdicts(verdicts, expected, message) {
+export function assertVerdicts(verdicts, expected, message = "verifier verdicts differ from expectations") {
   const shown = (verdict, want) => (typeof want?.refusedFor === "string" && verdict.refused?.includes(want.refusedFor) ? want : verdict);
   const settled = Object.fromEntries(
     Object.entries(verdicts).map(([label, { cli, worker }]) => [label, { cli: shown(cli, expected[label]?.cli), worker: shown(worker, expected[label]?.worker) }]),

@@ -26,11 +26,11 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SUITE } from "../../site/lib/constants.mjs";
+import { LEGACY_SUITE, SUITE } from "../../site/lib/constants.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..");
-const SLUG = "kya-os-mcp"; // the committed in-verification entry (L3 full, suite 1.0.0)
+const SLUG = "kya-os-mcp";
 const GIT_COMMIT = "c0ffee0ddba11ad5c0ffee0ddba11ad5c0ffee0d";
 
 const temp = mkdtempSync(join(tmpdir(), "kya-issuance-e2e-"));
@@ -68,20 +68,19 @@ for (const name of readdirSync(join(temp, "registry", "builders"))) {
   if (c.status === "verified" || c.status === "revoked") {
     c.status = typeof c.evidenceUrl === "string" ? "in-verification" : "self-reported";
     delete c.attestationUrl;
-    // The e2e exercises the issuance machinery against the CURRENT pin; a live
-    // entry lawfully claiming an older suite (awaiting re-attestation) would
-    // otherwise trip issue-credential's suite gate before any behavior under
-    // test runs.
-    c.suiteVersion = SUITE.version;
   }
-  // The demo-server entry doubles as the SUBSET fixture: the subset leg
-  // below mints against it, proving the trimmed chip end to end. It is set
-  // up whatever state the live entry is in, a re-attestation included.
-  if (name === "kya-os-demo-server.json") {
-    c.status = "in-verification";
-    c.suiteVersion = SUITE.version;
-    c.scope = "subset";
-    c.categories = ["signed-proof"];
+  // Recreate two v1 submissions independent of the current registry.
+  // The demo then migrates to v2 via the actual re-attestation flow.
+  if (name === "kya-os-demo-server.json" || name === `${SLUG}.json`) {
+    const subset = name === "kya-os-demo-server.json";
+    entry.conformance = {
+      level: "L3",
+      scope: subset ? "subset" : "full",
+      ...(subset ? { categories: ["signed-proof"] } : {}),
+      status: "in-verification",
+      suiteVersion: LEGACY_SUITE.version,
+      evidenceUrl: c.evidenceUrl ?? "https://github.com/kya-os/kya-os-usergroup/issues/7",
+    };
   }
   writeFileSync(path, JSON.stringify(entry, null, 2) + "\n");
 }
@@ -138,7 +137,7 @@ test("e2e: ceremony -> issue -> verify -> suspend -> unsuspend -> revoke -> muta
     "--git-commit", GIT_COMMIT,
     "--level", "L3",
     "--scope", "full",
-    "--package-version", "1.14.0",
+    "--package-version", "1.27.0",
     "--verdict-url", "https://github.com/kya-os/kya-os-usergroup/issues/6",
     "--summary", tempPath("summary.json"),
     "--pr-body", tempPath("pr-body.md"),
@@ -263,7 +262,7 @@ test("e2e: ceremony -> issue -> verify -> suspend -> unsuspend -> revoke -> muta
       "--level", "L3",
       "--scope", "subset",
       "--categories", "signed-proof",
-      "--package-version", "1.14.0",
+      "--package-version", "1.27.0",
       "--verdict-url", "https://github.com/kya-os/kya-os-usergroup/issues/7",
       "--summary", tempPath("subset-summary.json"),
       "--pr-body", tempPath("subset-pr-body.md"),
@@ -286,9 +285,9 @@ test("e2e: ceremony -> issue -> verify -> suspend -> unsuspend -> revoke -> muta
   const subsetSummary = JSON.parse(read("subset-summary.json"));
   const demoPath = tempPath("registry", "builders", `${SUBSET_SLUG}.json`);
   const demoVerified = JSON.parse(readFileSync(demoPath, "utf8"));
-  const reattest = (supersedes) => {
+  const reattest = (supersedes, tier = "core") => {
     const { evidenceUrl } = demoVerified.conformance;
-    const conformance = { level: "L3", scope: "full", suiteVersion: SUITE.version, status: "in-verification", supersedes };
+    const conformance = { level: "L3", tier, scope: "full", suiteVersion: SUITE.version, status: "in-verification", supersedes };
     if (evidenceUrl !== undefined) conformance.evidenceUrl = evidenceUrl;
     writeFileSync(demoPath, JSON.stringify({ ...demoVerified, conformance }, null, 2) + "\n");
   };
@@ -313,23 +312,30 @@ test("e2e: ceremony -> issue -> verify -> suspend -> unsuspend -> revoke -> muta
   assert.equal(inFlight.status, 0, `a re-attestation in flight keeps the build green:\n${inFlight.stderr}`);
   assert.ok(!read("dist", "badge", `${SUBSET_SLUG}.svg`).includes("verified"), "an entry back in verification renders no verified badge");
 
-  const reissue = run(
-    [
-      tempPath("scripts", "issue-credential.mjs"),
-      "--slug", SUBSET_SLUG,
-      "--subject-id", "https://demo-mcp.kya-os.ai/health",
-      "--impl-name", "KYA-OS Demo Server",
-      "--impl-version", "1.1.0",
-      "--git-commit", GIT_COMMIT,
-      "--level", "L3",
-      "--scope", "full",
-      "--package-version", "1.18.0",
-      "--verdict-url", "https://github.com/kya-os/kya-os-usergroup/issues/7",
-      "--summary", tempPath("reissue-summary.json"),
-      "--pr-body", tempPath("reissue-pr-body.md"),
-    ],
-    { K_ISSUER_PRIVATE: secrets.K_ISSUER_PRIVATE, K_STATUS_PRIVATE: secrets.K_STATUS_PRIVATE },
-  );
+  const reissueArgs = (selection) => [
+    tempPath("scripts", "issue-credential.mjs"),
+    "--slug", SUBSET_SLUG,
+    "--subject-id", "https://demo-mcp.kya-os.ai/health",
+    "--impl-name", "KYA-OS Demo Server",
+    "--impl-version", "1.1.0",
+    "--git-commit", GIT_COMMIT,
+    "--level", "L3",
+    "--scope", selection,
+    "--package-version", SUITE.packageVersion,
+    "--verdict-url", "https://github.com/kya-os/kya-os-usergroup/issues/7",
+    "--summary", tempPath("reissue-summary.json"),
+    "--pr-body", tempPath("reissue-pr-body.md"),
+  ];
+  const signing = { K_ISSUER_PRIVATE: secrets.K_ISSUER_PRIVATE, K_STATUS_PRIVATE: secrets.K_STATUS_PRIVATE };
+  for (const selection of ["full", "adversarial/full", "all/full", "core/subset"]) {
+    const mismatch = run(reissueArgs(selection), signing);
+    assert.equal(mismatch.status, 1);
+    assert.match(mismatch.stderr, /does not match the entry's claim/);
+  }
+  const wrongPackage = run(reissueArgs("core/full").map((v) => v === SUITE.packageVersion ? "1.27.0" : v), signing);
+  assert.equal(wrongPackage.status, 1);
+  assert.match(wrongPackage.stderr, /requires @kya-os/);
+  const reissue = run(reissueArgs("core/full"), signing);
   assert.equal(reissue.status, 0, reissue.stderr);
   const reissueSummary = JSON.parse(read("reissue-summary.json"));
   assert.equal(reissueSummary.supersedes, subsetSummary.credentialId);
@@ -339,16 +345,51 @@ test("e2e: ceremony -> issue -> verify -> suspend -> unsuspend -> revoke -> muta
   assert.equal(reissued.status, "verified");
   assert.equal(reissued.attestationUrl, reissueSummary.attestationUrl);
   assert.equal(reissued.supersedes, undefined, "the issuance drops supersedes");
-  assert.ok(read("dist", "badge", `${SUBSET_SLUG}.svg`).includes("✓ L3 verified"), "the reissued full claim renders verified");
+  assert.equal(reissued.tier, "core");
+  assert.equal(reissueSummary.suite.vectorCount, 86);
+  assert.equal(reissueSummary.suite.vectorSetHash, SUITE.coreVectorSetHash);
+  assert.ok(read("dist", "badge", `${SUBSET_SLUG}.svg`).includes("✓ L3 Core verified"));
+  assert.ok(read("dist", "credentials", `${reissueSummary.id32}.json`).includes("attestation-v2.json"));
+  assert.ok(existsSync(tempPath("dist", "credentials", "schema", "attestation-v2.json")));
+  const pristineEntry = readFileSync(demoPath, "utf8");
+  const altered = JSON.parse(pristineEntry);
+  altered.conformance.tier = "all";
+  writeFileSync(demoPath, JSON.stringify(altered));
+  const relabeled = run([tempPath("site", "build-pages.mjs")]);
+  assert.equal(relabeled.status, 1);
+  assert.match(relabeled.stderr + relabeled.stdout, /credential tier core does not match/);
+  writeFileSync(demoPath, pristineEntry);
 
   const verdictOf = (credentialId32) =>
     run([tempPath("scripts", "verify-credential.mjs"), tempPath("registry", "credentials", `${credentialId32}.json`), "--offline"]);
   const previous = verdictOf(subsetSummary.id32);
   assert.equal(previous.status, 3, "the superseded credential reads as revoked");
   assert.equal(JSON.parse(previous.stdout).verdict, "REVOKED");
+  assert.equal(Object.hasOwn(JSON.parse(previous.stdout).credential, "tier"), false);
   const current = verdictOf(reissueSummary.id32);
   assert.equal(current.status, 0, current.stderr || current.stdout);
   assert.equal(JSON.parse(current.stdout).verdict, "VERIFIED");
+  assert.equal(JSON.parse(current.stdout).credential.tier, "core");
+
+  // The additional cases and combined suite have distinct ids, labels and
+  // hashes even with the same subject, level and scope.
+  let last = reissueSummary;
+  for (const [tier, label, count] of [["adversarial", "Adversarial only", 581], ["all", "Core + Adversarial", 667]]) {
+    reattest(last.attestationUrl, tier);
+    const issued = run(reissueArgs(`${tier}/full`), signing);
+    assert.equal(issued.status, 0, issued.stderr);
+    const next = JSON.parse(read("reissue-summary.json"));
+    assert.equal(next.suite.vectorCount, count);
+    assert.equal(next.suite.vectorSetHash, SUITE.vectorSetHash);
+    assert.equal(next.suite.coreVectorSetHash, tier === "adversarial" ? SUITE.coreVectorSetHash : undefined);
+    assert.equal(next.supersedes, last.credentialId);
+    assert.equal(verdictOf(last.id32).status, 3);
+    const verified = verdictOf(next.id32);
+    assert.equal(verified.status, 0);
+    assert.equal(JSON.parse(verified.stdout).credential.tier, tier);
+    assert.equal(JSON.parse(read("dist", "badge", `${SUBSET_SLUG}.json`)).message, `✓ L3 ${label} verified`);
+    last = next;
+  }
 
   // ── mutation proofs: the build refuses, naming the credential ─────────────
   const credentialPath = tempPath("registry", "credentials", `${id32}.json`);

@@ -27,9 +27,10 @@
  */
 import { createHash, sign as edSign, verify as edVerify } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { ORIGIN, SUITE } from "../../site/lib/constants.mjs";
+import { ORIGIN, LEGACY_SUITE, SUITE } from "../../site/lib/constants.mjs";
+import { suiteForTier, categoriesForTier } from "./tiers.mjs";
 import { isDateTimeStamp } from "./datetime.mjs";
-import { canonicalize } from "./jcs.mjs";
+import { canonicalize, jcsEqual } from "./jcs.mjs";
 import {
   base58btcDecode,
   base58btcEncode,
@@ -44,6 +45,7 @@ import {
 export const ISSUER_DID = `did:web:${new URL(ORIGIN).host}`;
 export const CREDENTIALS_BASE = `${ORIGIN}/credentials`;
 export const SCHEMA_URL = `${CREDENTIALS_BASE}/schema/attestation-v1.json`;
+export const TIER_SCHEMA_URL = `${CREDENTIALS_BASE}/schema/attestation-v2.json`;
 export const CREDENTIAL_TYPE = "KyaOsConformanceAttestation";
 export const STATUS_PURPOSES = ["revocation", "suspension"];
 export const STATUS_LIST_URLS = {
@@ -70,6 +72,13 @@ export const TERMS_STATEMENT =
   "so supersession of the suite, not the passage of time, is what dates it. " +
   "It is not an endorsement, audit, warranty, or DIF certification.";
 
+export const TIER_TERMS_STATEMENT =
+  "The program observed the named implementation at the pinned code digest passing the specified tier " +
+  "within the recorded scope. A subset covers only its listed categories. The Adversarial tier alone " +
+  "excludes Core. The vector count describes the tier inventory. The credential has no expiry. " +
+  "Compare the suite version and hashes with the published manifest to assess currency. " +
+  "It is not an endorsement, audit, warranty, or DIF certification.";
+
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest();
 
 // ── deterministic credential id ─────────────────────────────────────────────
@@ -80,10 +89,16 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest();
  * NUL scope NUL hex(sha256(JCS(categories or [])))>. Same claim inputs, same
  * id - so re-running an issuance can never mint a second credential for the
  * same result, and anyone can recompute the id from the credential's fields.
+ * The v2 domain also binds the tested commit, tier and (for the
+ * adversarial complement) the hash of the excluded Core set.
  */
-export function credentialIdFor({ subjectId, suiteVersion, vectorSetHash, level, scope, categories }) {
+export function credentialIdFor({ subjectId, gitCommit, suiteVersion, vectorSetHash, tier, coreVectorSetHash, level, scope, categories }) {
+  if (tier !== undefined && !isGitCommit(gitCommit)) throw new Error("a tiered id requires a 40-hex commit SHA");
   const categoriesHash = sha256(Buffer.from(canonicalize(categories ?? []), "utf8")).toString("hex");
-  const preimage = ["kya-conf-id-v1", subjectId, suiteVersion, vectorSetHash, level, scope, categoriesHash].join("\0");
+  const fields = tier === undefined
+    ? ["kya-conf-id-v1", subjectId, suiteVersion, vectorSetHash]
+    : ["kya-conf-id-v2", subjectId, gitCommit, suiteVersion, vectorSetHash, tier, coreVectorSetHash ?? ""];
+  const preimage = [...fields, level, scope, categoriesHash].join("\0");
   const id32 = sha256(Buffer.from(preimage, "utf8")).toString("hex").slice(0, 32);
   return { id: `urn:kya:conf:${id32}`, id32 };
 }
@@ -91,7 +106,9 @@ export function credentialIdFor({ subjectId, suiteVersion, vectorSetHash, level,
 // ── credential builder ──────────────────────────────────────────────────────
 
 const LEVELS = ["L1", "L2", "L3"];
-const GIT_COMMIT_RE = /^[0-9a-f]{40}$/;
+export function isGitCommit(value) {
+  return typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
+}
 
 export function isSubjectId(value) {
   if (typeof value !== "string") return false;
@@ -103,13 +120,31 @@ export function isSubjectId(value) {
   }
 }
 
+// Both the issuer and the public verifier must resolve the exact same
+// inventory. Adversarial is the complement, so both digests are essential.
+export function assertTierClaim({ tier, categories, suite }) {
+  if (tier === undefined) {
+    if (suite?.suiteVersion === SUITE.version) throw new Error(`suite ${SUITE.version} requires a tier`);
+    return;
+  }
+  if (!["core", "adversarial", "all"].includes(tier)) throw new Error("invalid conformance tier");
+  if (!jcsEqual(suite, suiteForTier(tier))) throw new Error(`suite does not match the pin for tier ${tier}`);
+  if (categories !== undefined) {
+    const allowed = categoriesForTier(tier);
+    if (!Array.isArray(categories) || !categories.length || new Set(categories).size !== categories.length ||
+        categories.length >= allowed.length || !categories.every((name) => allowed.includes(name))) {
+      throw new Error(`categories must be a unique, proper subset of tier ${tier}`);
+    }
+  }
+}
+
 /**
  * Build the unsigned KyaOsConformanceAttestation credential. Throws on any
  * invalid input - issuance fails closed rather than signing a malformed
  * claim. Categories are sorted so the deterministic id and the credential
  * bytes agree for any input order.
  */
-export function buildCredential({ subjectId, implementation, level, scope, categories, packageVersion, statusIndex, validFrom }) {
+export function buildCredential({ subjectId, implementation, level, tier, scope, categories, packageVersion, statusIndex, validFrom }) {
   if (!isSubjectId(subjectId)) throw new Error(`subjectId must be an https URL or a DID (got ${JSON.stringify(subjectId)})`);
   if (!LEVELS.includes(level)) throw new Error(`level must be one of ${LEVELS.join(", ")}`);
   if (scope !== "full" && scope !== "subset") throw new Error('scope must be "full" or "subset"');
@@ -119,17 +154,28 @@ export function buildCredential({ subjectId, implementation, level, scope, categ
   if (scope === "full" && categories !== undefined) throw new Error("a full claim must not carry categories");
   if (typeof implementation?.name !== "string" || implementation.name.length === 0) throw new Error("implementation.name is required");
   if (typeof implementation?.version !== "string" || implementation.version.length === 0) throw new Error("implementation.version is required");
-  if (!GIT_COMMIT_RE.test(implementation?.digest?.gitCommit ?? "")) {
+  if (!isGitCommit(implementation?.digest?.gitCommit)) {
     throw new Error("implementation.digest.gitCommit must be a 40-hex commit SHA");
   }
   if (!Number.isInteger(statusIndex) || statusIndex < 0 || statusIndex >= STATUS_LIST_BITS) {
     throw new Error(`statusIndex must be an integer in [0, ${STATUS_LIST_BITS})`);
   }
   const sortedCategories = scope === "subset" ? [...categories].sort() : undefined;
+  const tiered = tier !== undefined;
+  const suite = tiered ? suiteForTier(tier) : {
+    package: "@kya-os/mcp",
+    packageVersion,
+    suiteVersion: LEGACY_SUITE.version,
+    vectorSetHash: LEGACY_SUITE.vectorSetHash,
+    vectorCount: LEGACY_SUITE.vectors,
+  };
+  assertTierClaim({ tier, categories: sortedCategories, suite });
+  if (packageVersion !== suite.packageVersion) throw new Error(`tier ${tier} requires @kya-os/mcp@${suite.packageVersion}`);
   const { id } = credentialIdFor({
     subjectId,
-    suiteVersion: SUITE.version,
-    vectorSetHash: SUITE.vectorSetHash,
+    gitCommit: implementation.digest.gitCommit,
+    ...suite,
+    tier,
     level,
     scope,
     categories: sortedCategories,
@@ -140,7 +186,7 @@ export function buildCredential({ subjectId, implementation, level, scope, categ
     type: ["VerifiableCredential", CREDENTIAL_TYPE],
     issuer: ISSUER_DID,
     validFrom,
-    credentialSchema: { id: SCHEMA_URL, type: "JsonSchema" },
+    credentialSchema: { id: tiered ? TIER_SCHEMA_URL : SCHEMA_URL, type: "JsonSchema" },
     credentialSubject: {
       id: subjectId,
       implementation: {
@@ -150,15 +196,10 @@ export function buildCredential({ subjectId, implementation, level, scope, categ
         digest: { gitCommit: implementation.digest.gitCommit },
       },
       level,
+      ...(tiered ? { tier } : {}),
       scope,
       ...(sortedCategories !== undefined ? { categories: sortedCategories } : {}),
-      suite: {
-        package: "@kya-os/mcp",
-        packageVersion,
-        suiteVersion: SUITE.version,
-        vectorSetHash: SUITE.vectorSetHash,
-        vectorCount: SUITE.vectors,
-      },
+      suite,
     },
     credentialStatus: STATUS_PURPOSES.map((statusPurpose) => ({
       type: "BitstringStatusListEntry",
@@ -166,7 +207,7 @@ export function buildCredential({ subjectId, implementation, level, scope, categ
       statusListIndex: String(statusIndex),
       statusListCredential: STATUS_LIST_URLS[statusPurpose],
     })),
-    termsOfUse: [{ type: "KyaOsConformanceTerms", statement: TERMS_STATEMENT }],
+    termsOfUse: [{ type: "KyaOsConformanceTerms", statement: tiered ? TIER_TERMS_STATEMENT : TERMS_STATEMENT }],
   };
 }
 
