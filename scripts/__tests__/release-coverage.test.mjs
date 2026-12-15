@@ -4,7 +4,7 @@ import test from "node:test";
 import { PIN } from "../../conformance/starter/scripts/pin.mjs";
 import { releaseEvidence } from "../../site/lib/home.mjs";
 import { catalog, source } from "../../site/lib/suite.mjs";
-import { releaseCoverage, reportFile, validateReleaseCoverage } from "../release-coverage.mjs";
+import { releaseCoverage, reportFile, UpstreamUnavailable, validateReleaseCoverage } from "../release-coverage.mjs";
 
 function fixture() {
   const head = { sha: "a".repeat(40), tree: { sha: "b".repeat(40) }, committer: { date: "2026-01-01T10:00:00Z" } };
@@ -20,13 +20,38 @@ function fixture() {
     ].join("\n"),
   };
   const comments = [{ ...report, user: { login: "visitor" } }, report];
-  const data = {
-    [`git/commits/${merge.sha}`]: merge,
-    [`git/commits/${head.sha}`]: head,
-    "issues/12/comments?per_page=100": comments,
-  };
-  return { head, report, comments, get: (key) => data[key] };
+  const pages = [comments];
+  async function get(url) {
+    const root = `https://api.github.com/repos/${PIN.repo}`;
+    if (url === `${root}/git/commits/${merge.sha}`) return Response.json(merge);
+    if (url === `${root}/git/commits/${head.sha}`) return Response.json(head);
+    const page = Number(new URL(url).searchParams.get("page"));
+    assert.equal(url, `${root}/issues/12/comments?per_page=100&page=${page}`);
+    const headers = page < pages.length ? { link: '<https://example.org/>; rel="next"' } : {};
+    return Response.json(pages[page - 1], { headers });
+  }
+  return { head, report, comments, pages, get };
 }
+
+test("a later page can supply the report or reveal a duplicate", async () => {
+  const { get, pages, comments, report } = fixture();
+  comments.pop();
+  pages.push([], [report]);
+  assert.equal((await releaseCoverage(get)).lines, 96.8);
+  comments.push(report);
+  await assert.rejects(releaseCoverage(get), /Expected one release coverage report/);
+});
+
+test("rate limits are temporary, ordinary access refusals are errors", async () => {
+  const fail = (status, headers, body = "") => releaseCoverage(async () => new Response(body, { status, headers }));
+  await assert.rejects(fail(403, { "Retry-After": "60" }), UpstreamUnavailable);
+  await assert.rejects(fail(403, { "x-ratelimit-remaining": "0" }), UpstreamUnavailable);
+  await assert.rejects(fail(403, {}, "You have exceeded a secondary rate limit."), UpstreamUnavailable);
+  await assert.rejects(fail(429), UpstreamUnavailable);
+  await assert.rejects(fail(503), UpstreamUnavailable);
+  await assert.rejects(fail(403, {}, "Forbidden"), /Coverage lookup failed/);
+  await assert.rejects(fail(404), /Coverage lookup failed/);
+});
 
 test("line coverage comes from the release bot, independently of other metrics and deltas", async () => {
   const { get } = fixture();

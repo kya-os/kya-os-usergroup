@@ -7,37 +7,48 @@ import { PIN } from "../conformance/starter/scripts/pin.mjs";
 
 export const reportFile = new URL("../site/assets/release-coverage.json", import.meta.url);
 
-class UpstreamUnavailable extends Error {}
+export class UpstreamUnavailable extends Error {}
 
-async function github(path) {
+async function github(path, request) {
   const headers = { accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const response = await fetch(`https://api.github.com/repos/${PIN.repo}/${path}`, {
+  const response = await request(`https://api.github.com/repos/${PIN.repo}/${path}`, {
     headers, redirect: "error", signal: AbortSignal.timeout(20_000),
   }).catch((error) => { throw new UpstreamUnavailable(error.message); });
-  if (response.status >= 500 || response.status === 429 ||
-      (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
+  const limited = response.status === 403 && (
+    response.headers.has("retry-after") || response.headers.get("x-ratelimit-remaining") === "0" ||
+    /secondary rate limit|API rate limit exceeded/i.test(await response.text())
+  );
+  if (response.status >= 500 || response.status === 429 || limited) {
     throw new UpstreamUnavailable(`GitHub returned HTTP ${response.status}`);
   }
   if (!response.ok) throw new Error(`Coverage lookup failed for ${path} (HTTP ${response.status})`);
-  assert(!response.headers.get("link")?.includes('rel="next"'), "Incomplete coverage comment list");
-  return response.json();
+  return response;
 }
 
-export async function releaseCoverage(get = github) {
-  const merge = await get(`git/commits/${PIN.commit}`);
+async function coverageReports(pull, request) {
+  const reports = [];
+  // Follow page order on the same repository endpoint. Never forward the
+  // workflow token to an arbitrary URL supplied in a Link header.
+  for (let page = 1; ; page++) {
+    const response = await github(`issues/${pull}/comments?per_page=100&page=${page}`, request);
+    const comments = await response.json();
+    reports.push(...comments.filter(({ user, body }) =>
+      user?.login === "github-actions[bot]" && user.type === "Bot" && body?.startsWith("## Coverage Report\n")));
+    if (!response.headers.get("link")?.includes('rel="next"')) return reports;
+  }
+}
+
+export async function releaseCoverage(request = fetch) {
+  const commit = async (sha) => (await github(`git/commits/${sha}`, request)).json();
+  const merge = await commit(PIN.commit);
   const pull = Number(/^Merge pull request #(\d+) from /.exec(merge.message)?.[1]);
   assert(merge.sha === PIN.commit && pull > 0 && merge.parents.length === 2, "Expected the release PR merge");
   const headSha = merge.parents[1].sha;
   assert.match(headSha, /^[a-f0-9]{40}$/);
-  const [head, comments] = await Promise.all([
-    get(`git/commits/${headSha}`),
-    get(`issues/${pull}/comments?per_page=100`),
-  ]);
+  const [head, reports] = await Promise.all([commit(headSha), coverageReports(pull, request)]);
   // Only show a report for the same source tree as the pinned release.
   assert(head.sha === headSha && head.tree.sha && head.tree.sha === merge.tree.sha, "Release differs from PR head");
-  const reports = comments.filter(({ user, body }) =>
-    user?.login === "github-actions[bot]" && user.type === "Bot" && body?.startsWith("## Coverage Report\n"));
   assert.equal(reports.length, 1, "Expected one release coverage report");
   const { id, body, updated_at } = reports[0];
   const time = Date.parse(updated_at);
