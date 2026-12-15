@@ -51,7 +51,7 @@
         "integration",
         "marketplace"
       ],
-      "description": "What kind of entry this is. Determines which site section renders it: implementation/service/integration/marketplace go to #builders, template to #templates, example to #examples."
+      "description": "Project type in the directory. SDKs, libraries and independent verifiers are implementations."
     },
     "buildsOn": {
       "type": "array",
@@ -65,7 +65,7 @@
           "spec"
         ]
       },
-      "description": "Which KYA-OS repos this entry builds on."
+      "description": "Direct KYA-OS dependencies. Use spec for the specification. The legacy value kya-os remains valid."
     },
     "standards": {
       "type": "array",

@@ -46,10 +46,13 @@ List only what your project uses directly. You can select more than one option o
 
 - `kya-os-mcp` for the reference implementation, including the `@kya-os/mcp` package.
 - `kya-os-schema` for the published [JSON schemas](https://schema.kya-os.org).
-- `kya-os` for work based on the KYA-OS specification text.
-- `spec` for protocol-level work, such as an independent implementation.
+- `spec` for work based directly on the KYA-OS specification, including independent implementations.
+
+An independent verifier can use `"kind": "implementation"` and `"buildsOn": ["spec"]`. Running the conformance suite alone does not make the MCP SDK a dependency.
 
 These choices can overlap. If you use the SDK and also validate data directly against the published schemas, include `"buildsOn": ["kya-os-mcp", "kya-os-schema"]`.
+
+Older listings with `kya-os`, `spec` or both remain valid. The directory shows them once as **KYA-OS specification**. New listings use `spec`.
 
 ### Picking your `kind`
 

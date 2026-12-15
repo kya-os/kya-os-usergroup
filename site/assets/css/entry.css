@@ -26,7 +26,7 @@
 .eb-options p{margin:0 0 10px}
 .eb-options label{display:flex;gap:10px;align-items:baseline;cursor:pointer;padding:7px 0;line-height:1.5;font-size:14px;color:var(--ink-dim);overflow-wrap:anywhere}
 .eb-options input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--signal);align-self:start;margin-top:3px;cursor:pointer}
-.eb-options label code{display:block;font-size:13px}
+.eb-options label strong{display:block;font-size:15px;font-weight:550;color:var(--ink)}
 .eb-standards .eb-options{max-height:245px;overflow:auto;padding:4px 6px}
 .eb-card{background:color-mix(in srgb,var(--canvas),var(--ink-bright) 2%);padding:23px 24px 0;border:1px solid var(--line-quiet);border-radius:12px;overflow-wrap:anywhere}
 .eb-caption{font:12px/1.5 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim)}

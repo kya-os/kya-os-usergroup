@@ -1,6 +1,7 @@
 // All registry values come from the same schema and vocabulary as CI.
 // The static template and local submission guide remain usable without JS.
 import { ADD_PROJECT_URL, ENTRY_TEMPLATE, REPO_URL, TEMPLATE_SLUG } from "./constants.mjs";
+import { projectDependencies } from "./data.mjs";
 import { esc, externalIcon, promptBlock, selectField } from "./html.mjs";
 import { ENTRY_PREVIEW, snippetText } from "./snippets.mjs";
 import { DESCRIPTION_MAX, NAME_MAX } from "../../scripts/lib/builder-entry.mjs";
@@ -8,13 +9,6 @@ import { BUILDS_ON, KINDS } from "../../scripts/lib/registry-enums.mjs";
 
 const github = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.1.81 2.22v3.3c0 .32.22.7.83.58A12 12 0 0 0 12 .3Z"/></svg>`;
 const branch = `<svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M5 6v8m10-8c0 6-10 2-10 8"/><circle cx="5" cy="4" r="2"/><circle cx="15" cy="4" r="2"/><circle cx="5" cy="16" r="2"/></svg>`;
-
-const dependencies = {
-  "kya-os-mcp": "Uses the @kya-os/mcp SDK or reference implementation.",
-  "kya-os-schema": "Uses the published KYA-OS schemas.",
-  "kya-os": "Builds on the written specification, such as a translation.",
-  spec: "Implements the protocol directly, such as an independent verifier.",
-};
 
 function field(name, label, control, hint = "") {
   return `<div class="eb-field">
@@ -38,8 +32,9 @@ function extras(rails) {
     ${field("github", "GitHub username", input("github", "your-username", 'maxlength="39"'))}
     <fieldset class="eb-options">
       <legend>What does your project build on?</legend>
-      <p>Select any that apply. Leave all unchecked to omit <code>buildsOn</code>.</p>
-      ${BUILDS_ON.map((key) => choice("buildsOn", key, `<code>${key}</code> ${esc(dependencies[key])}`)).join("")}
+      <p>Select any you use directly, or leave all unchecked.</p>
+      ${projectDependencies(BUILDS_ON).map(({ id, label, detail }) =>
+        choice("buildsOn", id, `<strong>${esc(label)}</strong> ${esc(detail)}`)).join("")}
     </fieldset>
     <details class="eb-standards">
       <summary>Standards used <span id="entry-standards-count"></span></summary>
@@ -92,7 +87,7 @@ export function sectionEntryBuilder(interopSorted) {
         <div class="eb-fields">
           <div class="eb-pair">
             ${field("name", "Project name", input("name", "Your project", `required maxlength="${NAME_MAX}"`))}
-            ${field("kind", "Project type", selectField("entry-kind", "Project type", options, "kind"))}
+            ${field("kind", "Project type", selectField("entry-kind", "Project type", options, "kind"), "For an SDK or verifier, choose Implementation.")}
           </div>
           ${field("homepage", "Public project URL", input("homepage", "https://example.com", "required"), "Private repository? Link your website or public docs. Keep private links and tokens out of this form.")}
           ${field("description", `Short description <span id="entry-desc-count">0/${DESCRIPTION_MAX}</span>`,

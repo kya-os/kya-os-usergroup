@@ -4,7 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { listingIssueUrl, newEntryUrl, projectSlug } from "../lib/builder-entry.mjs";
+import * as vocab from "../lib/registry-enums.mjs";
+import { renderBuildersJson } from "../../site/lib/data.mjs";
+import { builderEntryErrors, listingIssueUrl, newEntryUrl, projectSlug } from "../lib/builder-entry.mjs";
 import { sectionEntryBuilder } from "../../site/lib/entry-builder.mjs";
 import { ENTRY_TEMPLATE, REPO_URL, SUITE, STARTER_URL } from "../../site/lib/constants.mjs";
 import { catalog, commands } from "../../site/lib/suite.mjs";
@@ -116,10 +118,29 @@ test("a project with private source can use just a public homepage and no depend
     assert.deepEqual(Object.keys(template).sort(), [...schema.required].sort());
   }
   const html = sectionEntryBuilder([]);
-  for (const id of schema.properties.buildsOn.items.enum) assert.ok(html.includes(`name="buildsOn" value="${id}"`));
+  const choices = [...html.matchAll(/name="buildsOn" value="([^"]+)"/g)].map(([, id]) => id);
+  assert.deepEqual(choices, ["kya-os-mcp", "kya-os-schema", "spec"]);
+  assert.match(html, /verifier, choose Implementation/);
   assert.doesNotMatch(html, /name="buildsOn"[^>]* checked/);
   assert.ok(html.includes('id="entry-issue"'));
   assert.ok(html.includes('id="entry-download"'));
+});
+
+test("legacy specification values render once without rewriting registry data", () => {
+  const entry = { ...ENTRY_TEMPLATE, listedAt: "2026-12-14" };
+  const options = { filename: `${entry.slug}.json`, vocab, interopSlugs: new Set() };
+  for (const values of [["spec"], ["kya-os"], ["kya-os", "spec"], ["spec", "kya-os"]]) {
+    const buildsOn = ["kya-os-mcp", ...values, "kya-os-schema"];
+    const listing = { ...entry, buildsOn: [...buildsOn] };
+    assert.deepEqual(builderEntryErrors(listing, options), []);
+    const html = sectionDirectory([listing], null, new Map());
+    const facts = html.match(/<dt>Builds on<\/dt><dd>(.*?)<\/dd>/)?.[1];
+    assert.equal(facts, "<span>KYA-OS MCP SDK</span>, <span>KYA-OS specification</span>, <span>JSON schemas</span>");
+    assert.deepEqual(JSON.parse(renderBuildersJson([listing])).builders[0].buildsOn, buildsOn);
+  }
+  for (const buildsOn of [["spec", "spec"], ["kya-os-verifier"]]) {
+    assert.ok(builderEntryErrors({ ...entry, buildsOn }, options).some(({ field }) => field === "buildsOn"));
+  }
 });
 
 test("public issue drafts and the GitHub editor round-trip the same listing", () => {
@@ -128,7 +149,7 @@ test("public issue drafts and the GitHub editor round-trip the same listing", ()
   assert.equal(slug, "verify-cafe-sdk");
   assert.equal(projectSlug("x".repeat(55)).length, 40);
   const entry = { ...ENTRY_TEMPLATE, name, slug, description: 'A "test" with & and #', listedAt: "2026-12-14" };
-  for (const data of [entry, { ...entry, buildsOn: ["kya-os", "spec"] }]) {
+  for (const data of [entry, { ...entry, buildsOn: ["spec"] }, { ...entry, buildsOn: ["kya-os", "spec"] }]) {
     const issue = new URL(listingIssueUrl(REPO_URL, data));
     const editor = new URL(newEntryUrl(REPO_URL, data));
     assert.equal(issue.pathname, "/kya-os/kya-os-usergroup/issues/new");

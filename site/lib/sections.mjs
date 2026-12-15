@@ -13,16 +13,15 @@
  */
 import { DEMO_MCP_URL, PLAYGROUND_URL, REVOKED_TREE_URL } from "./constants.mjs";
 import { CLAIM_WAVE, claimWaveSeed, tierLabel } from "../../scripts/lib/builder-entry.mjs";
-import { conformanceLabel, conformanceLevelUrl, directorySorted } from "./data.mjs";
+import { conformanceLabel, conformanceLevelUrl, directorySorted, projectDependencies } from "./data.mjs";
 import { conformanceStatusChip, esc } from "./html.mjs";
 import { KINDS } from "../../scripts/lib/registry-enums.mjs";
 import { flatWaveSvg, waveformSvg } from "./waveform.mjs";
 
-// What each entry kind means, shown under the filter strip (design copy,
-// verbatim; marketplace added for the hub's schema).
+// Project type descriptions shown under the directory filters.
 const TYPE_DEFS = {
   all: "",
-  implementation: "implementation - an independent build of the protocol itself",
+  implementation: "implementation - an SDK, library or independent verifier",
   service: "service - something hosted that you can point at today",
   integration: "integration - a product that uses KYA-OS inside",
   marketplace: "marketplace - a directory or store that lists KYA-OS agents",
@@ -158,7 +157,10 @@ function provenancePanel(entry, { c, verdict, state, waveSeed, probeFact, proven
   }
   if (probeFact) facts.push(`<div><dt>Live probe</dt>${probeFact}</div>`);
   if (verdict?.id32) facts.push(fact("Credential", `<code>${esc(verdict.id32)}</code>`));
-  if (entry.buildsOn?.length) facts.push(fact("Builds on", identifiers(entry.buildsOn)));
+  if (entry.buildsOn?.length) {
+    const labels = projectDependencies(entry.buildsOn).map(({ label }) => label);
+    facts.push(fact("Builds on", identifiers(labels)));
+  }
   if (entry.standards?.length) facts.push(fact("Standards", identifiers(entry.standards)));
   facts.push(fact("Listed", esc(entry.listedAt)));
 
