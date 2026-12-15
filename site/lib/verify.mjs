@@ -100,7 +100,7 @@ function sectionProvenance() {
   const packages = VENDOR_MANIFEST.packages
     .map(
       (p) => `
-      <li><code>${esc(p.name)}@${esc(p.version)}</code> <span class="vf-pkg-meta">${esc(p.license)} &middot; ${p.modules} modules &middot; <a href="${esc(p.tarball)}">tarball</a> <code class="vf-int">${esc(p.integrity)}</code></span></li>`,
+      <li><code>${esc(p.name)}@${esc(p.version)}</code> <span class="vf-pkg-meta">${esc(p.license)}, ${p.modules} modules, <a href="${esc(p.tarball)}">tarball</a> <code class="vf-int">${esc(p.integrity)}</code></span></li>`,
     )
     .join("");
   return `  <section class="fx" id="provenance">

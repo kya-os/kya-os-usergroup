@@ -1,10 +1,5 @@
-// Build-time syntax highlighting for the hub's code snippets: the modern
-// docs-site pattern (Shiki, shadcn, Stripe) is to highlight at build and ship
-// colored spans - which is exactly what a deterministic zero-dependency
-// static build can do itself for the small TypeScript subset the snippets
-// use. Scope is deliberately narrow: line comments, single-quote and template
-// strings, and a fixed keyword set; everything else renders in the base ink.
-// Colors ride the theme tokens, so both themes stay AA without new palette.
+// Highlight the small TypeScript and shell subsets used by the hub at
+// build time. The browser only needs the shared theme colors.
 import { esc } from "./html.mjs";
 import { snippetText } from "./snippets.mjs";
 
@@ -42,6 +37,19 @@ export function highlightTs(line) {
   return out;
 }
 
+// The audit command uses unquoted words, flags, a scoped package and
+// filenames. Keep all whitespace and the shell continuation intact.
+function highlightShell(line) {
+  return line.replace(/\S+/g, (word) => {
+    let token = "cmd";
+    if (word.startsWith("-")) token = "kw";
+    else if (word.startsWith("@")) token = "str";
+    else if (word.endsWith(".json")) token = "file";
+    else if (word === "\\") token = "com";
+    return `<span class="tok-${token}">${esc(word)}</span>`;
+  });
+}
+
 /**
  * A code block from a lib/snippets.mjs snippet: one source, two renders. The
  * visible block carries build-time token highlighting, diff gutters (added
@@ -53,8 +61,9 @@ export function highlightTs(line) {
  * visible block, the raw <pre>, and the snippet constant agree.
  */
 export function codeBlock(snippet, { copy = true, copyLabel = "[ copy ]" } = {}) {
+  const highlight = snippet.language === "shell" ? highlightShell : highlightTs;
   const code = snippet.lines
-    .map(([text, added]) => `<span class="${added ? "cl hl" : "cl"}">${highlightTs(text)}</span>`)
+    .map(([text, added]) => `<span class="${added ? "cl hl" : "cl"}">${highlight(text)}</span>`)
     .join("");
   const copyPair = copy
     ? `\n      <pre id="${snippet.id}" hidden aria-hidden="true">${esc(snippetText(snippet))}</pre>\n      <button type="button" class="copy-code" data-copy-target="${snippet.id}" hidden>${copyLabel}</button>`

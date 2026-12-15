@@ -13,6 +13,8 @@ import { catalog, commands } from "../../site/lib/suite.mjs";
 import { coverageBreakdown, quickstart } from "../../site/lib/quickstart.mjs";
 import { sectionDirectory } from "../../site/lib/sections.mjs";
 import { guideHeader } from "../../site/lib/guide.mjs";
+import { codeBlock } from "../../site/lib/highlight.mjs";
+import { AUDIT_VERIFY_CLI, snippetText } from "../../site/lib/snippets.mjs";
 import { signatureDemo } from "../../site/lib/home-sections.mjs";
 
 test("the explorer and registry use the same reviewed DIF release", () => {
@@ -62,9 +64,18 @@ test("the default is Core and the terminal gives exactly one command per scope",
     assert.ok(command.text.endsWith(`pnpm run conformance --tier ${flag}`));
     const panel = html.split(`id="cmd-${flag}"`)[1].split('<div id="cmd-')[0];
     assert.match(panel, /Expected <svg aria-hidden="true"/);
-    assert.ok(panel.includes(`<strong>${total} passed</strong> &middot; 0 failed`));
+    assert.ok(panel.includes(`<strong>${total} passed</strong>, 0 failed`));
     assert.ok(panel.includes(`data-copy-target="${command.id}"`));
   }
+});
+
+test("the audit CLI highlights shell tokens and keeps plain text for copy", () => {
+  const html = codeBlock(AUDIT_VERIFY_CLI);
+  assert.match(html, /class="tok-cmd">kya-audit<\/span>/);
+  assert.match(html, /class="tok-kw">--policy<\/span>/);
+  assert.match(html, /class="tok-str">@kya-os\/mcp@/);
+  assert.match(html, /class="tok-file">bundle\.json<\/span>/);
+  assert.ok(html.includes(`hidden aria-hidden="true">${snippetText(AUDIT_VERIFY_CLI)}</pre>`));
 });
 
 test("only the first signature byte changes and the page ships no unmeasured verdict", () => {
@@ -110,7 +121,7 @@ test("subset rows keep the scope visible and list categories and evidence on exp
     },
   };
   const [summary, panel] = sectionDirectory([entry], null, new Map()).split("</summary>");
-  assert.ok(summary.includes(`L3 subset · ${entry.conformance.categories.length} categories`));
+  assert.ok(summary.includes(`L3 subset, ${entry.conformance.categories.length} categories`));
   for (const category of entry.conformance.categories) {
     assert.ok(!summary.includes(category));
     assert.ok(panel.includes(`<li>${category}</li>`));

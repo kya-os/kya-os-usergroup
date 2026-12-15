@@ -95,7 +95,7 @@ function claimScope(c) {
 export function compactClaim(c) {
   if (c.scope !== "subset") return claimScope(c);
   const n = c.categories.length;
-  return `${claimScope(c)} · ${n} ${n === 1 ? "category" : "categories"}`;
+  return `${claimScope(c)}, ${n} ${n === 1 ? "category" : "categories"}`;
 }
 
 function claimCell(c, verdict, waveSeed, state) {
@@ -322,11 +322,11 @@ export function sectionSubmit() {
   return `  <section id="submit">
     <h2>After you’re listed</h2>
     <div class="rule"></div>
-    <p class="section-lede">A listing describes your project. You can <a href="/conformance/#the-badge">preview its README badge</a> and submit test results separately.</p>
+    <p class="section-lede">A <a href="#build-entry">directory listing</a> describes your project. You can <a href="/conformance/#the-badge">preview its README badge</a> and submit test results separately.</p>
     <div class="ladder">
 ${[
-    rung(`<span class="chip st-listed">&middot; listed</span>`, "registry entry"),
-    rung(`<span class="chip st-self">&middot; self-reported</span>`, "your results"),
+    rung(`<span class="chip st-listed">listed</span>`, "registry entry"),
+    rung(`<span class="chip st-self">self-reported</span>`, "your results"),
     rung(`<span class="chip st-inverif">&#9676; in verification</span>`, "issue open"),
     rung(`<span class="chip st-verified demo">&check; verified</span>`, "signed credential"),
   ].join(`\n      <span class="ladder-arrow" aria-hidden="true">-&gt;</span>\n`)}

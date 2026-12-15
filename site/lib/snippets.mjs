@@ -154,6 +154,7 @@ export const CONSENT_PROTECTION = {
  */
 export const AUDIT_VERIFY_CLI = {
   id: "audit-verify-cli",
+  language: "shell",
   lines: [
     [`npx -p @kya-os/mcp@${VERIFIER_PACKAGE.version} kya-audit verify bundle.json \\`, false],
     ["  --policy policy.json --keys keys.json", false],

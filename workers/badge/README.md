@@ -33,7 +33,7 @@ Key resolution is rotation-aware and purpose-restricted, the same rule as the sc
 The slug must be in `generated-allowlist.mjs` (emitted by the build from the rendered registry entries); an unlisted slug is a 404.
 The allowlist carries each entry's honest claim label, registry status, and credential URL.
 
-Entries below the credential rungs render straight from the allowlist, with no fetch at all, exactly as the static tier renders them: `· listed`, `· <claim> self-reported`, `◌ <claim> in verification`.
+Entries below the credential rungs render straight from the allowlist, with no fetch at all, exactly as the static tier renders them: `listed`, `<claim> self-reported`, `◌ <claim> in verification`.
 
 For an entry at status `verified` or `revoked`, the worker re-verifies at request time, fail-closed at every step (any failure renders `unverified`, never a green badge):
 

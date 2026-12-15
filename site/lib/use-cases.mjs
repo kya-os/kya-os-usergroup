@@ -93,7 +93,7 @@ const TIERS = [
 // lib/copy-checks.mjs asserts the lines and their tones on the dist bytes;
 // lib/module-checks.mjs asserts the shipped state and the module's guards.
 const CONSOLE_LINES = [
-  ["signal", 'delegation <b>payments.transfer &middot; <span class="fc-nb">cap 10 CHEQ</span></b>'],
+  ["signal", 'delegation <b>payments.transfer, <span class="fc-nb">cap 10 CHEQ</span></b>'],
   ["signal", `wallet_send <b>under the cap</b> <span class="fc-proof">${waveformLockup("revoked:delegation:spend<=10cheq", { bars: 14, trackHeight: 10, small: true })}</span>`],
   ["alert", 'FIDO2 touch <span class="tone-alert">new status-list version, <span class="fc-nb">append-only</span></span>'],
   ["alert", 'next call <span class="tone-alert">DENIED (CREDENTIAL_REVOKED)</span>'],

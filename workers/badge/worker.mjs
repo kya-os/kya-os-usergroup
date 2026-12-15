@@ -163,8 +163,8 @@ const claimDisplay = (claim) => claim.replace(/ \(.*\)$/, "").replace(/ full$/, 
 
 const UNVERIFIED = { message: "unverified", color: "999999" };
 const STATE = {
-  listed: () => ({ message: "· listed", color: "999999" }),
-  "self-reported": (claim) => ({ message: `· ${claimDisplay(claim)} self-reported`, color: "999999" }),
+  listed: () => ({ message: "listed", color: "999999" }),
+  "self-reported": (claim) => ({ message: `${claimDisplay(claim)} self-reported`, color: "999999" }),
   "in-verification": (claim) => ({ message: `◌ ${claimDisplay(claim)} in verification`, color: "ffb340" }),
   verified: (claim, wave) => ({ message: `✓ ${claimDisplay(claim)} verified`, color: "00c86e", wave }),
   suspended: (wave) => ({ message: "◌ under appeal", color: "ffb340", wave }),

@@ -145,7 +145,7 @@ function standardsRow(entry) {
   // evidence grounds the status; implementation is where the reference
   // implementation does it. When both name the same file, one link says so.
   const links = [];
-  if (entry.evidence && entry.evidence === entry.implementation) links.push(`<a href="${esc(entry.evidence)}">evidence &middot; impl -&gt;</a>`);
+  if (entry.evidence && entry.evidence === entry.implementation) links.push(`<a href="${esc(entry.evidence)}">evidence and implementation -&gt;</a>`);
   else {
     if (entry.evidence) links.push(`<a href="${esc(entry.evidence)}">evidence -&gt;</a>`);
     if (entry.implementation) links.push(`<a href="${esc(entry.implementation)}">impl -&gt;</a>`);
@@ -244,7 +244,7 @@ export function sectionsRails(interopSorted) {
         </div>
       </div>
     </div>
-    <p class="rails-caption">one identity in &middot; one signed proof &middot; every surface out</p>
+    <p class="rails-caption">One identity and one signed proof across every surface.</p>
   </section>
   <section class="fx fxd-30">
     <h2>Write once, project&nbsp;everywhere</h2>

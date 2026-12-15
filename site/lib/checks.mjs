@@ -192,7 +192,7 @@ export function assertLadderReadout(landingHtml, rendered, verdicts) {
   const inVerification = rendered.filter((entry) => entry.conformance?.status === "in-verification").length;
   const verified = rendered.filter((entry) => verdicts.get(entry.slug)?.state === "verified").length;
   assertBuild(
-    landingHtml.includes(`<b>${inVerification}</b> in verification &middot; <b>${verified}</b> verified`),
+    landingHtml.includes(`<b>${inVerification}</b> in verification, <b>${verified}</b> verified`),
     `the home stats strip must show the live per-rung counts (${inVerification} in verification, ${verified} verified)`,
   );
 }

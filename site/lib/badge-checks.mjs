@@ -66,7 +66,7 @@ function expectedBadge(entry, verdict, distDir) {
   // "L3 subset"); the full claim string stays in the table and credential.
   const tier = { core: " Core", adversarial: " Adversarial only", all: " Core + Adversarial" };
   const label = c && c.level + (tier[c.tier] ?? "") + (c.scope === "subset" ? " subset" : "");
-  if (!c) return { message: "· listed", color: "999999" };
+  if (!c) return { message: "listed", color: "999999" };
   if (c.status === "verified" || c.status === "revoked") {
     const wave = shippedWaveSeed(distDir, verdict, entry.slug);
     if (verdict.state === "revoked") return { message: "revoked", color: "6e7681", wave };
@@ -74,7 +74,7 @@ function expectedBadge(entry, verdict, distDir) {
     return { message: `✓ ${label} verified`, color: "00c86e", wave };
   }
   if (c.status === "in-verification") return { message: `◌ ${label} in verification`, color: "ffb340" };
-  return { message: `· ${label} self-reported`, color: "999999" };
+  return { message: `${label} self-reported`, color: "999999" };
 }
 
 /** Every <rect> in a badge SVG that carries a fill-opacity: the wave bars. */
@@ -199,8 +199,8 @@ export function assertBadges(distDir, rendered, verdicts) {
 function assertWorkerRenderParity() {
   const wave = "kya-os:sig:1a2b3c4d";
   const states = [
-    { message: "· listed", color: "999999" },
-    { message: "· L2 self-reported", color: "999999" },
+    { message: "listed", color: "999999" },
+    { message: "L2 self-reported", color: "999999" },
     { message: "◌ L1 subset in verification", color: "ffb340" },
     { message: "✓ L3 verified", color: "00c86e", wave },
     { message: "✓ L1 subset verified", color: "00c86e", wave: "kya-os:sig:00000001" },

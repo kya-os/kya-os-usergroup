@@ -186,8 +186,8 @@ test("non-credential rungs render from the allowlist with NO fetch at all", asyn
   };
   const handler = createBadgeHandler({ allowlist: ALLOWLIST, issuerKeys: ISSUER_KEYS, statusKeys: STATUS_KEYS, provisioned: true, fetchImpl: neverFetch });
   const cases = [
-    ["/badge/just-listed.svg", "· listed", "999999"],
-    ["/badge/self-rep.svg", "· L1 subset self-reported", "999999"],
+    ["/badge/just-listed.svg", "listed", "999999"],
+    ["/badge/self-rep.svg", "L1 subset self-reported", "999999"],
     ["/badge/mid-rung.svg", "◌ L3 in verification", "ffb340"],
   ];
   for (const [path, message, color] of cases) {

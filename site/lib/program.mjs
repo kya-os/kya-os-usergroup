@@ -70,9 +70,9 @@ function badgePreview(rendered, verdicts) {
         <span class="badge-lockup bl-preview">
           ${brandCell(11)}
           <span class="bl-wave" id="bp-wave">${waveformSvg(seed, CLAIM_WAVE)}</span>
-          <span class="bl-state">&middot; listed</span>
+          <span class="bl-state">listed</span>
         </span>
-        <p class="micro">Preview only &middot; seed <span id="bp-seed">${esc(seed)}</span></p>
+        <p class="micro">Preview seed <span id="bp-seed">${esc(seed)}</span></p>
         ${exampleLine}
         <p class="note">Once listed, paste this into your README. The registry determines the badge status.</p>
         ${embedBlock()}
@@ -118,10 +118,10 @@ function sectionHow() {
     <div class="actions"><a class="primary" href="${STARTER_URL}">Open starter ${externalIcon}</a><a href="${SUBMISSION_ISSUE_URL}">Submit claim ${externalIcon}</a></div>
     <details class="fold" id="levels"><summary>Protocol levels and claim details</summary>
       <p>The <a href="${CONFORMANCE_MD_URL}">Protocol Core levels</a> are cumulative capability tiers. The number of vectors you run does not determine your level.</p>
-      ${LEVELS.map(([level, name, description]) => `<p><a href="${levelUrl(level)}">${level} <span class="pc-tag">${name}</span></a> &middot; ${description}</p>`).join("\n")}
+      ${LEVELS.map(([level, name, description]) => `<p><a href="${levelUrl(level)}">${level} <span class="pc-tag">${name}</span></a><br />${description}</p>`).join("\n")}
       <p>Entity Card Assurance L1 to L3 and <a href="${AAP_URL}">Audit Assurance Profiles</a> (AAP-0 to AAP-4) are separate claims.</p>
       <p>For <code>core</code>, use the Core hash. For <code>all</code>, use the full hash. The <code>adversarial</code> tier uses both hashes to identify the cases outside Core. Earlier claims keep their original suite version.</p>
-      <p><a href="${SUITE_MANIFEST_URL}">Starter manifest</a> &middot; ${SUITE.categories} categories<br />Core <code>${SUITE.coreVectorSetHash}</code><br />Full <code>${SUITE.vectorSetHash}</code></p>
+      <p><a href="${SUITE_MANIFEST_URL}">Starter manifest</a> (${SUITE.categories} categories)<br />Core <code>${SUITE.coreVectorSetHash}</code><br />Full <code>${SUITE.vectorSetHash}</code></p>
       ${promptBlock("prompt-prove-conformance")}
     </details>
   </section>`;

@@ -95,7 +95,8 @@ async function main() {
   // Markdown report, consumed verbatim as the issue body by suite-watch.yml.
   const lines = [
     `DIF suite **${suiteVersion}** covers ${manifest.coreVectorCount} Core and ${manifest.adversarialVectorCount} additional cases.`,
-    `Core \`${manifest.coreVectorSetHash}\` · Full \`${vectorSetHash}\``,
+    `- Core \`${manifest.coreVectorSetHash}\``,
+    `- Full \`${vectorSetHash}\``,
     "",
   ];
   if (!pinFresh) {

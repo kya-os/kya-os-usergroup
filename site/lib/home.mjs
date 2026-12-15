@@ -53,7 +53,7 @@ export function sectionsHome({ rendered, interopSorted, verdicts }) {
     <a class="fold" href="/use-cases/">Explore consent and revocation examples <span>&rarr;</span></a>
     <div class="stats">
       <a href="/builders/"><b>${rendered.length}</b> projects listed</a>
-      <a href="/conformance/#implementations"><b>${inVerification}</b> in verification &middot; <b>${verified}</b> verified</a>
+      <a href="/conformance/#implementations"><b>${inVerification}</b> in verification, <b>${verified}</b> verified</a>
       <a href="/standards/"><b>${interopSorted.length}</b> standards mapped</a>
     </div>
   </section>`;

@@ -78,7 +78,7 @@ const badgeLabel = (c) => conformanceLabel(c).replace(/ \(.*\)$/, "").replace(/ 
  */
 export function badgeState(entry, verdict) {
   const c = entry.conformance;
-  if (!c) return { message: "· listed", color: STATE_COLORS.listed };
+  if (!c) return { message: "listed", color: STATE_COLORS.listed };
   if (c.status === "verified" || c.status === "revoked") {
     assertBuild(
       verdict !== undefined,
@@ -98,9 +98,9 @@ export function badgeState(entry, verdict) {
     if (verdict.state === "suspended") return { message: "◌ under appeal", color: STATE_COLORS.suspended, wave };
     return { message: `✓ ${badgeLabel(c)} verified`, color: STATE_COLORS.verified, wave };
   }
-  const glyph = c.status === "in-verification" ? "◌" : "·";
+  const prefix = c.status === "in-verification" ? "◌ " : "";
   const suffix = c.status === "in-verification" ? "in verification" : "self-reported";
-  return { message: `${glyph} ${badgeLabel(c)} ${suffix}`, color: STATE_COLORS[c.status] };
+  return { message: `${prefix}${badgeLabel(c)} ${suffix}`, color: STATE_COLORS[c.status] };
 }
 
 // Fixed 11px mono advance (0.6em); one-decimal strings keep the SVG

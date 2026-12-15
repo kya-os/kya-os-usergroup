@@ -61,9 +61,9 @@ export function conformanceStatusChip(conformance, { link = true, verdict, bare 
           : `<span class="${base} st-verified">&check; verified</span>`;
     return link ? `<a class="chip-link" href="${esc(conformance.attestationUrl)}">${inner}</a>` : inner;
   }
-  const [label, cls, mark] =
-    conformance.status === "in-verification" ? ["in verification", "st-inverif", "&#9676;"] : ["self-reported", "st-self", "&middot;"];
-  const inner = `<span class="${base} ${cls}">${mark} ${label}</span>`;
+  const [label, cls] =
+    conformance.status === "in-verification" ? ["&#9676; in verification", "st-inverif"] : ["self-reported", "st-self"];
+  const inner = `<span class="${base} ${cls}">${label}</span>`;
   if (link && conformance.evidenceUrl) {
     return `<a class="chip-link" href="${esc(conformance.evidenceUrl)}">${inner}</a>`;
   }
@@ -171,7 +171,7 @@ ${modules.map((name) => `<script type="module" src="/ui/${name}"></script>\n`).j
 <main id="main"${still ? " data-still" : ""}>
 ${body}
   <footer>
-    <span class="foot-brand">${logoMark(" mark-sm")}KYA-OS Usergroup &middot; builders.kya-os.org</span>
+    <span class="foot-brand">${logoMark(" mark-sm")}KYA-OS Usergroup <span>builders.kya-os.org</span></span>
     <div class="foot-links">
       <a href="${SITE_URL}">protocol</a>
       <a href="${MCP_REPO_URL}">spec repo</a>
@@ -200,7 +200,7 @@ export function render404Html() {
     <p class="nf-pages">${NAV_PAGES.map(([href]) => `<a href="${href}">${href}</a>`).join("")}</p>
   </section>`;
   return pageShell({
-    title: `Not found · ${TITLE}`,
+    title: `Not found | ${TITLE}`,
     headExtra: '<meta name="robots" content="noindex" />\n',
     body,
   });

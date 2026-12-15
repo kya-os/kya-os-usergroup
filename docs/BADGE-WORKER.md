@@ -55,8 +55,8 @@ Precedence top to bottom, in the static tier's exact rendering grammar:
 | `◌ under appeal` | amber | suspension bit set; contested, not withdrawn |
 | `✓ <claim> verified` | green | proof valid, both bits clear |
 | `◌ <claim> in verification` | amber | from the registry entry alone, no fetch |
-| `· <claim> self-reported` | grey | from the registry entry alone, no fetch |
-| `· listed` | grey | from the registry entry alone, no fetch |
+| `<claim> self-reported` | grey | from the registry entry alone, no fetch |
+| `listed` | grey | from the registry entry alone, no fetch |
 | `unverified` | grey | worker only: unprovisioned keys, or any failure anywhere; never a 500 and never anything green (the static build refuses instead of rendering it) |
 
 The label cell always says `KYA-OS`.

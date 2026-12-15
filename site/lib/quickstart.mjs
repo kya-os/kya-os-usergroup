@@ -54,7 +54,7 @@ export function quickstart(home = false) {
       </div>
       <pre data-snippet="${id}"><code>${lines}</code></pre>
       <pre id="${id}" hidden aria-hidden="true">${esc(text)}</pre>
-      <div class="expect"><span>Expected <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8 3.5 3.5 7.5-7.5"/></svg><strong>${count} passed</strong> &middot; 0 failed</span><a href="${target}">Browse vectors &rarr;</a></div>
+      <div class="expect"><span>Expected <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8 3.5 3.5 7.5-7.5"/></svg><strong>${count} passed</strong>, 0 failed</span><a href="${target}">Browse vectors &rarr;</a></div>
     </div>`;
   };
   return `<section class="quick" id="quickstart" aria-labelledby="run-heading">
