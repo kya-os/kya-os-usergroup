@@ -60,7 +60,7 @@ a:hover{color:var(--ink-bright);background-size:100% 1px}
 .mark-black{display:var(--mark-black)}
 .mark-sm{width:12px;height:14px}
 .nav-links{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px 28px;font-family:var(--font-sans);font-size:14px}
-.nav-links a,.resources summary{color:var(--ink-dim);white-space:nowrap}
+.nav-links a,.resources summary,.theme-btn{color:var(--ink-dim);white-space:nowrap}
 .resources{position:relative}
 .resources summary{list-style:none;cursor:pointer}
 .resources summary::-webkit-details-marker{display:none}
@@ -77,21 +77,19 @@ html.js-anim [data-glitch].glitching{color:transparent}
 .glitching [data-glyph]{position:absolute;top:0;color:var(--ink-bright);pointer-events:none}
 .glitching [data-glyph]::after{content:attr(data-glyph)}
 .glitching .noise{text-shadow:.8px 0 var(--alert),-.8px 0 var(--signal)}
-.nav-cta,.theme-btn,.nav-menu{border-radius:6px}
+.nav-cta,.nav-menu{border-radius:6px}
 .nav-links .nav-cta{color:var(--ink);font-weight:500}
-.topnav .theme-btn{width:6.4em;color:var(--ink-dim);border-color:transparent;padding:6px 0}
 [hidden]{display:none!important}
-.nav-links a:hover{color:var(--ink-bright)}
+.nav-links a:hover,.theme-btn:hover{color:var(--ink-bright)}
 .nav-links a.nav-on{color:var(--ink-bright)}
 .nav-cta{border:1px solid var(--line-mid);padding:6px 14px;color:var(--ink)}
 .nav-links a.nav-cta:hover{color:var(--ink-bright);border-color:var(--line-strong);background:var(--panel-3)}
-.theme-btn{font-family:var(--font-sans);font-size:13px;color:var(--ink-muted);background:transparent;border:1px solid var(--line);padding:6px 12px;cursor:pointer;white-space:nowrap}
+.theme-btn{font:inherit;text-align:start;width:6.4em;background:transparent;border:0;padding:6px 0;cursor:pointer}
 /* Phone menu: a hidden checkbox + label, no JS needed. */
 .nav-toggle{display:none;position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
 .nav-menu{display:none;font-family:var(--font-sans);font-size:14px;color:var(--ink);border:1px solid var(--line-mid);padding:6px 14px;cursor:pointer}
 .nav-toggle:focus-visible+.nav-menu{outline:1px solid var(--signal);outline-offset:2px}
 .nav-toggle:checked+.nav-menu{border-color:var(--line-strong);background:var(--panel-3)}
-.theme-btn:hover{color:var(--ink);border-color:var(--line-mid)}
 
 /* ── Frame ────────────────────────────────────────────────────────────────── */
 main{max-width:1080px;margin:0 auto;padding:150px 40px 0}
