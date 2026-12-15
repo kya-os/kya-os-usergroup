@@ -17,8 +17,9 @@ import { assertBuild } from "./checks.mjs";
 // The module map, restated independently of lib/html.mjs and lib/pages.mjs.
 export const SHELL_MODULES = ["page-fx.js", "copy-prompt.js"];
 export const PAGE_MODULES = {
+  "index.html": ["signature.js"],
   "builders/index.html": ["entry-builder.js"],
-  "conformance/index.html": ["badge-preview.js"],
+  "conformance/index.html": ["badge-preview.js", "explorer.js"],
   "use-cases/index.html": ["revoked-console.js"],
   "verify/index.html": ["verify.js"],
 };
@@ -41,6 +42,9 @@ function schemaVocabulary(repoRoot) {
     KINDS: builder.properties.kind.enum,
     BUILDS_ON: builder.properties.buildsOn.items.enum,
     CONFORMANCE_LEVELS: builder.properties.conformance.properties.level.enum,
+    CONFORMANCE_TIERS: builder.properties.conformance.properties.tier.enum,
+    TIER_VERSION: builder.$defs.tierVersion.const,
+    TIER_CATEGORIES: Object.fromEntries(builder.properties.conformance.properties.tier.enum.map((key) => [key, builder.$defs[`tier-${key}`].items.enum])),
     CONFORMANCE_SCOPES: builder.properties.conformance.properties.scope.enum,
     CONFORMANCE_STATUSES: builder.properties.conformance.properties.status.enum,
     DEPLOY_PLATFORMS: builder.properties.deploy.items.properties.platform.enum,

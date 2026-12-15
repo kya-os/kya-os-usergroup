@@ -1,0 +1,66 @@
+/* Project listings share the directory typography and theme. */
+#build-entry{border-top:1px solid var(--line-quiet);padding-top:34px;scroll-margin-top:74px}
+#build-entry h2,#submit h2{font:550 clamp(27px,3vw,34px)/1.25 var(--font-sans);color:var(--ink-bright);letter-spacing:-.04em}
+.eb-lede{max-width:710px;color:var(--ink-dim);font-size:16px;line-height:1.65;margin:10px 0 30px}
+.eb-lede a,.eb-note a{text-decoration:underline;text-underline-offset:3px}
+.eb-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:5%;align-items:start}
+.eb-pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+#entry-builder .eb-field{margin-bottom:20px}
+#entry-builder .eb-label,.eb-options legend{display:flex;align-items:center;gap:7px;justify-content:start;font:550 15px/1.5 var(--font-sans);color:var(--ink);letter-spacing:0;margin-bottom:7px}
+.eb-label span{margin-left:auto;color:var(--ink-dim);font:12px/1.6 var(--font-mono)}
+#entry-builder :is(input:not([type=checkbox]),textarea,select){font:400 16px/1.5 var(--font-sans);border-radius:7px;padding:10px 13px;color:var(--ink-bright);display:block;background-color:var(--panel)}
+#entry-builder .select-wrap select{padding-inline-end:40px}
+#entry-builder :is(input,textarea)::placeholder{color:var(--ink-muted)}
+.eb-hint,.eb-err,.eb-note,.eb-options p,#entry-status{display:block;font-size:13px;line-height:1.55;color:var(--ink-dim);margin-top:7px}
+.eb-err{color:var(--amber)}
+.eb-err:empty{display:none}
+#entry-builder summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:550;list-style:none}
+#entry-builder summary::-webkit-details-marker{display:none}
+#entry-builder summary:hover,.eb-address b{color:var(--signal)}
+#entry-builder summary>span{color:var(--ink-dim);font-size:13px;font-weight:400}
+#entry-builder summary::after{content:"+";margin-left:auto;font:18px/1 var(--font-mono);color:var(--ink-dim)}
+#entry-builder details[open]>summary::after{content:"−"}
+.eb-extras,.eb-source,.eb-standards{border-top:1px solid var(--line-quiet)}
+.eb-extras>summary,.eb-source>summary,.eb-standards>summary{padding:15px 0}
+.eb-options{min-width:0;border:none;margin-bottom:18px}
+.eb-options p{margin:0 0 10px}
+.eb-options label{display:flex;gap:10px;align-items:baseline;cursor:pointer;padding:7px 0;line-height:1.5;font-size:14px;color:var(--ink-dim);overflow-wrap:anywhere}
+.eb-options input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--signal);align-self:start;margin-top:3px;cursor:pointer}
+.eb-options label code{display:block;font-size:13px}
+.eb-standards .eb-options{max-height:245px;overflow:auto;padding:4px 6px}
+.eb-card{background:color-mix(in srgb,var(--canvas),var(--ink-bright) 2%);padding:23px 24px 0;border:1px solid var(--line-quiet);border-radius:12px;overflow-wrap:anywhere}
+.eb-caption{font:12px/1.5 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim)}
+.eb-identity{display:flex;gap:14px;align-items:center;margin-top:18px}
+#entry-monogram{flex:none;font:500 21px var(--font-mono);display:grid;place-items:center;width:44px;height:44px;color:var(--signal);background:color-mix(in srgb,var(--signal) 7%,transparent);border:1px solid color-mix(in srgb,var(--signal) 26%,transparent);border-radius:9px}
+.eb-identity h3{font:550 21px/1.3 var(--font-sans);letter-spacing:-.025em;color:var(--ink-bright)}
+#entry-type{color:var(--ink-dim);font-size:14px;text-transform:capitalize}
+#entry-summary{margin-top:14px;color:var(--ink-dim)}
+#entry-domain{display:block;font-size:14px;margin-top:7px}
+.eb-address{margin-top:19px;border-top:1px solid var(--line-quiet)}
+.eb-address summary{padding:15px 0;justify-content:space-between}
+#entry-builder .eb-address summary::after{display:none}
+#entry-builder .eb-address summary span:first-child{font:12px/1.6 var(--font-mono)}
+#entry-builder .eb-address summary span:last-child{text-decoration:underline;text-underline-offset:3px}
+#entry-status{margin:16px 0 10px}
+.eb-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.eb-actions :is(a,button){display:inline-flex;gap:8px;align-items:center;justify-content:center;font:550 14px/1.4 var(--font-sans);border:1px solid var(--line-mid);padding:11px 14px;border-radius:7px;color:var(--ink);cursor:pointer;background:var(--canvas)}
+#entry-issue{flex:auto;background:var(--signal);color:var(--canvas);border-color:transparent}
+.eb-actions button:disabled,.eb-actions a[aria-disabled]{color:var(--ink-muted);cursor:not-allowed}
+#entry-issue[aria-disabled]{color:var(--ink-dim);background:var(--panel-3);border-color:var(--line-quiet)}
+.eb-actions :is(a[href],button:enabled):hover{border-color:var(--ink-dim)}
+#entry-issue[href]:hover{background:color-mix(in srgb,var(--signal),var(--ink-bright) 18%)}
+.eb-source{margin-top:16px}
+.eb-file,.eb-json{overflow-wrap:anywhere;font:12px/1.6 var(--font-mono);color:var(--ink-dim)}
+.eb-json{padding:14px 16px;white-space:pre-wrap;max-height:325px;overflow:auto;border-radius:8px;border:1px solid var(--line-quiet);margin:10px 0 14px;color:var(--ink);background:var(--panel)}
+#build-entry>.disclosure{margin-top:20px}
+#build-entry>.disclosure>summary{font:14px/1.6 var(--font-sans);color:var(--ink-dim)}
+#submit{margin-top:50px}
+@media(min-width:901px) and (min-height:700px){.eb-side:not(:has(details[open])){position:sticky;top:90px}}
+@media(max-width:900px){.eb-grid{grid-template-columns:minmax(0,1fr);gap:24px}}
+@media(max-width:550px){
+  .eb-pair{grid-template-columns:minmax(0,1fr);gap:0}
+  .eb-card{padding:18px 16px 0}
+  #entry-builder .eb-extras>summary>span{display:none}
+  .eb-actions :is(a,button){width:100%}
+  #entry-builder .eb-field{margin-bottom:16px}
+}

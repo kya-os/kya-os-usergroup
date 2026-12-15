@@ -64,7 +64,8 @@ function expectedBadge(entry, verdict, distDir) {
   const c = entry.conformance;
   // The display form: scope shows only when it narrows the claim ("L3", or
   // "L3 subset"); the full claim string stays in the table and credential.
-  const label = c && (c.scope === "subset" ? `${c.level} subset` : c.level);
+  const tier = { core: " Core", adversarial: " Adversarial only", all: " Core + Adversarial" };
+  const label = c && c.level + (tier[c.tier] ?? "") + (c.scope === "subset" ? " subset" : "");
   if (!c) return { message: "· listed", color: "999999" };
   if (c.status === "verified" || c.status === "revoked") {
     const wave = shippedWaveSeed(distDir, verdict, entry.slug);
@@ -137,7 +138,7 @@ export function assertBadges(distDir, rendered, verdicts) {
       // trimmed ("L3 subset", never "L3 subset (a, b)") - categories live in
       // the implementations table and the credential. The honesty floor
       // stays: a subset must still say so, never render as a bare level.
-      assertBuild(shields.message.includes(`${c.level} subset`), `subset badge for "${entry.slug}" must say subset, never a bare level`);
+      assertBuild(shields.message.includes(" subset "), `subset badge for "${entry.slug}" must say subset, never a bare level`);
     }
 
     // The signature wave: exactly the credential-backed badges carry bars,

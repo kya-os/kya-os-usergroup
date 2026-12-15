@@ -52,11 +52,16 @@ const isObject = (value) => typeof value === "object" && value !== null && !Arra
  * as a bare level - the covered categories are always part of the label.
  * Site chips, badges, and the worker allowlist all print through this.
  */
-export function conformanceLabel(conformance) {
-  if (conformance.scope === "subset") {
-    return `${conformance.level} subset (${conformance.categories.join(", ")})`;
-  }
-  return `${conformance.level} full`;
+export function tierLabel(tier) {
+  const labels = { core: "Core", adversarial: "Adversarial only", all: "Core + Adversarial" };
+  if (!Object.hasOwn(labels, tier)) throw new Error(`Unknown tier: ${tier}`);
+  return labels[tier];
+}
+
+export function conformanceLabel({ level, tier, scope, categories }) {
+  const label = tier === undefined ? level : `${level} ${tierLabel(tier)}`;
+  if (scope === "subset") return `${label} subset (${categories.join(", ")})`;
+  return tier === undefined ? `${level} full` : label;
 }
 
 /**
@@ -69,14 +74,25 @@ export function claimWaveSeed(slug, conformance) {
 }
 export const CLAIM_WAVE = { bars: 16, trackHeight: 11, barWidth: 2, gap: 1.5 };
 
-/**
- * The prefilled GitHub new-file URL: opens the editor on registry/builders/
- * with the entry already in the buffer (GitHub auto-forks for
- * non-collaborators and opens the PR from the fork).
- */
+// Opens a draft in the GitHub editor. Publishing requires a reviewed PR.
 export function newEntryUrl(repoUrl, entry) {
   const value = encodeURIComponent(JSON.stringify(entry, null, 2) + "\n");
   return `${repoUrl}/new/main/registry/builders?filename=${entry.slug}.json&value=${value}`;
+}
+
+export function projectSlug(name) {
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
+}
+
+// Include only validated, public listing fields. Indenting each JSON line
+// keeps descriptions literal when GitHub renders the Markdown.
+export function listingIssueUrl(repoUrl, entry) {
+  const url = new URL(`${repoUrl}/issues/new`);
+  const json = JSON.stringify(entry, null, 2).replace(/^/gm, "    ");
+  url.searchParams.set("title", `List ${entry.slug} in the builders directory`);
+  url.searchParams.set("body", `Please review this public listing for registry/builders/${entry.slug}.json.\n\n${json}`);
+  return url.href;
 }
 
 function slugArrayErrors(value, name, fail) {
@@ -109,7 +125,21 @@ function conformanceErrors(c, vocab, fail) {
   if (c.scope === "subset" && c.categories === undefined) {
     at('"conformance.categories" is required when scope is "subset" (a subset never renders as a bare level)');
   }
-  if (c.categories !== undefined) slugArrayErrors(c.categories, "conformance.categories", (_, message) => at(message));
+  const validCategories = c.categories !== undefined && slugArrayErrors(c.categories, "conformance.categories", (_, message) => at(message));
+  if (c.suiteVersion === vocab.TIER_VERSION) {
+    if (!vocab.CONFORMANCE_TIERS.includes(c.tier)) {
+      at(`"conformance.tier" must be one of ${vocab.CONFORMANCE_TIERS.join(", ")} for suite ${vocab.TIER_VERSION}`);
+    } else if (c.scope === "full" && c.categories !== undefined) {
+      at('Omit "conformance.categories" for a full tier');
+    } else if (validCategories) {
+      const available = vocab.TIER_CATEGORIES[c.tier];
+      if (c.categories.some((name) => !available.includes(name))) at(`Category outside the ${c.tier} tier`);
+      if (c.categories.length >= available.length) at('Use "full" for every category in the tier');
+      if ([...c.categories].sort().join() !== c.categories.join()) at("Tier categories must be sorted");
+    }
+  } else if (c.tier !== undefined) {
+    at(`"conformance.tier" requires suite ${vocab.TIER_VERSION}`);
+  }
   if (typeof c.suiteVersion !== "string" || !SEMVER_RE.test(c.suiteVersion)) at('"conformance.suiteVersion" is required: semver (X.Y.Z)');
   if (!vocab.CONFORMANCE_STATUSES.includes(c.status)) at(`"conformance.status" is required: one of ${vocab.CONFORMANCE_STATUSES.join(", ")}`);
   const credentialRung = c.status === "verified" || c.status === "revoked";

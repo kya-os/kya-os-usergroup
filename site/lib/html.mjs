@@ -15,6 +15,15 @@
 import { DIF_URL, MCP_REPO_URL, PROMPTS, REPO_URL, SITE_URL, TITLE } from "./constants.mjs";
 import { THEME_COLORS, THEME_SCRIPT } from "./theme.mjs";
 
+export const externalIcon = `<svg class="out-icon" aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>`;
+
+// Keep native keyboard and mobile pickers. A non-interactive SVG gives
+// every single select the same inset on both sides and in both themes.
+export function selectField(id, label, options, name = id) {
+  return `<span class="select-wrap"><select id="${id}" name="${name}" aria-label="${esc(label)}">${options}</select>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.5 5.75 8 10.25l4.5-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+}
+
 /** Minimal HTML entity escaping for interpolated registry data. */
 export function esc(value) {
   return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -85,13 +94,13 @@ export function promptBlock(promptId) {
 // Cloudflare Pages and a local `python3 -m http.server` on dist/ serve from
 // the root, so root-absolute links hold from any subfolder page.
 export const NAV_PAGES = [
-  ["/", "overview"],
-  ["/builders/", "builders"],
-  ["/conformance/", "conformance"],
-  ["/verify/", "verify"],
-  ["/standards/", "standards"],
-  ["/rails/", "rails"],
-  ["/use-cases/", "use-cases"],
+  ["/", "Overview"],
+  ["/conformance/", "Conformance"],
+  ["/builders/", "Directory"],
+  ["/verify/", "Audit verifier"],
+  ["/standards/", "Standards"],
+  ["/rails/", "Protocol rails"],
+  ["/use-cases/", "Use cases"],
 ];
 
 /** The theme-swapping logo mark pair (white mark in dark, black in light). */
@@ -104,7 +113,7 @@ function logoMark(cls = "") {
 
 /**
  * `still` marks a page whose only motion is its own (page-fx skips the
- * scroll skew and the nav scramble there). Under 760px the nav links fold
+ * scroll skew there). On compact screens the nav links fold
  * behind a CSS-only menu toggle, so the fixed bar stays one row.
  *
  * The shared shell: head (meta, the two same-origin stylesheets, the ONE
@@ -117,12 +126,11 @@ function logoMark(cls = "") {
  * halves must run before first render, and modules are deferred by nature.
  */
 export function pageShell({ title, headExtra = "", body, current = null, modules = [], still = false }) {
-  const navLinks = NAV_PAGES.map(([href, label]) =>
-    href === current
-      ? `\n    <a href="${href}" data-glitch aria-current="page" class="nav-on">${label}</a>`
-      : `\n    <a href="${href}" data-glitch>${label}</a>`,
-  ).join("");
-  const addHref = current === "/builders/" ? "#submit" : "/builders/#submit";
+  const navLink = ([href, label]) => `<a href="${href}"${href === current ? ' aria-current="page" class="nav-on"' : ""}><span data-glitch>${label}</span></a>`;
+  const navLinks = NAV_PAGES.slice(0, 4).map(navLink).join("\n    ");
+  const resources = NAV_PAGES.slice(4);
+  const resourceActive = resources.some(([href]) => href === current);
+  const addHref = current === "/builders/" ? "#build-entry" : "/builders/#build-entry";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -135,24 +143,32 @@ export function pageShell({ title, headExtra = "", body, current = null, modules
 <link rel="icon" href="/img/favicon-32.png" type="image/png" sizes="32x32" />
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+<link rel="preload" href="/fonts/space-grotesk-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
 ${headExtra}<link rel="stylesheet" href="/tokens.css" />
 <link rel="stylesheet" href="/hub.css" />
+${current === "/builders/" ? '<link rel="stylesheet" href="/entry.css" />' : ""}
+${current === "/" || current === "/conformance/" ? '<link rel="stylesheet" href="/onboarding.css" />' : ""}
 <script>${THEME_SCRIPT}</script>
 <script type="module" src="/ui/page-fx.js"></script>
 <script type="module" src="/ui/copy-prompt.js"></script>
 ${modules.map((name) => `<script type="module" src="/ui/${name}"></script>\n`).join("")}</head>
 <body>
-<div class="page">
+<a class="skip" href="#main">Skip to content</a>\n<div class="page">
 <nav class="topnav">
-  <a class="brand" href="/">${logoMark()}<span class="brand-name">KYA-OS</span><span class="brand-sub"> / builders</span></a>
+  <a class="brand" href="/">${logoMark()}<span class="brand-name">KYA-OS</span><span class="brand-sub">/ Builders</span></a>
   <input type="checkbox" id="nav-toggle" class="nav-toggle" />
   <label for="nav-toggle" class="nav-menu">Menu</label>
-  <div class="nav-links">${navLinks}
+  <div class="nav-links">
+    ${navLinks}
+    <details class="resources">
+      <summary${resourceActive ? ' class="nav-on"' : ""}><span data-glitch>Resources</span></summary>
+      <div>${resources.map(navLink).join("")}<a href="https://schema.kya-os.org/">Schemas &#8599;</a><a href="${MCP_REPO_URL}">DIF repository &#8599;</a></div>
+    </details>
     <button id="theme-toggle" type="button" class="theme-btn" aria-label="Theme: system. Click to change.">Theme: auto</button>
     <a class="nav-cta" href="${addHref}">Add project</a>
   </div>
 </nav>
-<main${still ? " data-still" : ""}>
+<main id="main"${still ? " data-still" : ""}>
 ${body}
   <footer>
     <span class="foot-brand">${logoMark(" mark-sm")}KYA-OS Usergroup &middot; builders.kya-os.org</span>
@@ -163,7 +179,7 @@ ${body}
       <a href="${REPO_URL}">GitHub</a>
       <a href="/builders.json">builders.json</a>
       <a href="/interop.json">interop.json</a>
-      <a href="/builders/#submit">get listed</a>
+      <a href="/builders/#build-entry">get listed</a>
     </div>
   </footer>
 </main>

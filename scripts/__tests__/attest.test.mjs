@@ -10,10 +10,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalize } from "../lib/jcs.mjs";
+import { categoriesForTier, suiteForTier } from "../lib/tiers.mjs";
 import {
   base58btcDecode,
   base58btcEncode,
@@ -193,6 +194,70 @@ test("status list: build, set, read, encode/decode roundtrip, MSB-first bits", (
 
 // ── shape checks ────────────────────────────────────────────────────────────
 
+test("tiered credentials bind the tier, exact inventory and category scope without changing v1", () => {
+  const schema = JSON.parse(readFileSync(new URL("../../registry/credentials/schema/attestation-v2.json", import.meta.url)));
+  const v1 = sampleCredential();
+  assert.match(v1.credentialSchema.id, /attestation-v1\.json$/);
+  assert.equal(v1.credentialSubject.suite.vectorCount, 208);
+  assert.equal(v1.credentialSubject.tier, undefined);
+  assert.equal(v1.id, "urn:kya:conf:47bc3fc7e31949b84c233c4128c0ffdc");
+
+  const ids = {
+    core: "e148e1236043332ce999632cfa3146e2",
+    adversarial: "71073014f5560f75060b69a43052c326",
+    all: "cba4f675460e14cc0d2fb4bf02c13ab1",
+  };
+  for (const [tier, id] of Object.entries(ids)) {
+    const doc = sampleCredential({ tier, packageVersion: "1.29.0" });
+    assert.equal(doc.id, `urn:kya:conf:${id}`);
+    assert.deepEqual(checkCredentialShape(doc, tier), []);
+    assert.equal(doc.credentialSchema.id, schema.$id);
+    assert.equal(doc.termsOfUse[0].statement, schema.properties.termsOfUse.items.properties.statement.const);
+    const rule = schema.properties.credentialSubject.oneOf.map((x) => x.properties).find((x) => x.tier.const === tier);
+    assert.deepEqual(rule.suite.const, suiteForTier(tier));
+    assert.deepEqual(rule.categories.items.enum, categoriesForTier(tier));
+    assert.equal(rule.categories.maxItems, categoriesForTier(tier).length - 1);
+    assert.throws(() => sampleCredential({ tier }), /requires @kya-os/);
+    assert.throws(() => sampleCredential({ tier, packageVersion: "1.29.0", categories: categoriesForTier(tier) }), /proper subset/);
+    const wrongCategory = tier === "core" ? "workload-identity" : tier === "adversarial" ? "did-key-resolution" : "unknown";
+    assert.throws(() => sampleCredential({ tier, packageVersion: "1.29.0", categories: [wrongCategory] }), /proper subset/);
+    for (const mutate of [
+      (d) => { d.credentialSchema.id = v1.credentialSchema.id; },
+      (d) => { delete d.credentialSubject.tier; },
+      (d) => { d.credentialSubject.level = [d.credentialSubject.level]; },
+      (d) => { d.credentialSubject.id = [d.credentialSubject.id]; },
+      (d) => { d.credentialSubject.implementation.digest.gitCommit = ["a".repeat(40)]; },
+      (d) => { d.credentialSubject.implementation.digest.gitCommit = "b".repeat(40); },
+      (d) => { d.credentialSubject.tier = "invalid"; },
+      (d) => { d.credentialSubject.suite.packageVersion = "1.27.0"; },
+      (d) => { d.credentialSubject.suite.suiteVersion = "1.13.0"; },
+      (d) => { d.credentialSubject.suite.vectorCount += 1; },
+      (d) => { d.credentialSubject.suite.vectorSetHash = PIN; },
+      (d) => { d.credentialSubject.suite.coreVectorSetHash = PIN; },
+      (d) => { d.credentialSubject.categories = [wrongCategory]; },
+      (d) => { d.termsOfUse = v1.termsOfUse; },
+    ]) {
+      const bad = structuredClone(doc);
+      mutate(bad);
+      assert.ok(checkCredentialShape(bad, tier).length > 0, String(mutate));
+    }
+  }
+});
+
+test("v2 deduplicates replay and permits a new commit in the same tier and scope", () => {
+  const claim = { tier: "core", packageVersion: "1.29.0" };
+  const original = sampleCredential(claim);
+  const replay = sampleCredential({ ...claim, statusIndex: 5, validFrom: "2026-02-01T00:00:00Z" });
+  assert.equal(replay.id, original.id);
+  const implementation = structuredClone(original.credentialSubject.implementation);
+  implementation.digest.gitCommit = "b".repeat(40);
+  const rerun = sampleCredential({ ...claim, implementation });
+  assert.notEqual(rerun.id, original.id);
+  assert.deepEqual(checkCredentialShape(rerun, "rerun"), []);
+  implementation.digest.gitCommit = [implementation.digest.gitCommit];
+  assert.throws(() => sampleCredential({ ...claim, implementation }), /40-hex/);
+});
+
 test("credential shape: valid passes; each fail-closed rule fires", () => {
   const key = throwawayKey();
   const signed = signCredential(sampleCredential(), key.seed, "did:web:builders.kya-os.org#conformance-issuer-1");
@@ -239,7 +304,9 @@ function fixtureRoot(allocations, { sentinel = true } = {}) {
     join(root, "registry", "keys", "program-keys.json"),
     JSON.stringify(sentinel ? { version: 1, keys: [{ purpose: "issuer", status: "unprovisioned" }] } : { version: 1, keys: [] }) + "\n",
   );
-  writeFileSync(join(root, "registry", "credentials", "schema", "attestation-v1.json"), "{}\n");
+  for (const schema of ["attestation-v1.json", "attestation-v2.json"]) {
+    writeFileSync(join(root, "registry", "credentials", "schema", schema), "{}\n");
+  }
   writeFileSync(join(root, "registry", "credentials", "allocations.json"), JSON.stringify(allocations, null, 2) + "\n");
   return root;
 }

@@ -10,7 +10,7 @@
  *   registry/credentials/status/*.json      the two signed Bitstring status
  *                                           lists (revocation-1, suspension-1)
  *   registry/credentials/allocations.json   the status-index allocation ledger
- *   registry/credentials/schema/attestation-v1.json  the published JSON Schema
+ *   registry/credentials/schema/attestation-v*.json  the published JSON Schemas
  *
  * Enforced here (structural + cross-file; the CRYPTOGRAPHIC verification -
  * proofs, status bits, entry/credential agreement on the bits - lives in
@@ -21,7 +21,7 @@
  *     inside the list size; every committed credential has exactly one
  *     allocation at its own status index; no allocation dangles
  *   - a builder entry at status verified or revoked links a committed
- *     credential whose subject (level, scope, categories, suiteVersion)
+ *     credential whose subject (level, tier, scope, categories, suiteVersion)
  *     matches the entry's claim and whose allocation names the entry's slug -
  *     the proof replaces trust in the entry; entries below the verified rung
  *     link no credential (enforced in scripts/validate.mjs)
@@ -132,8 +132,10 @@ export function validateCredentials(entries, rootDir = defaultRoot) {
   const programKeys = readProgramKeys(join(rootDir, "registry", "keys", "program-keys.json"));
   errors.push(...programKeys.errors);
 
-  if (!existsSync(join(credentialsDir, "schema", "attestation-v1.json"))) {
-    errors.push("registry/credentials/schema/attestation-v1.json: the published credential schema is missing");
+  for (const name of ["attestation-v1.json", "attestation-v2.json"]) {
+    if (!existsSync(join(credentialsDir, "schema", name))) {
+      errors.push(`registry/credentials/schema/${name}: the published credential schema is missing`);
+    }
   }
 
   // ── committed credentials ─────────────────────────────────────────────────
@@ -227,9 +229,10 @@ export function validateCredentials(entries, rootDir = defaultRoot) {
       errors.push(`${rel}: credential subject ${JSON.stringify(subject.id)} is not this entry's homepage or repo`);
     }
     if (subject.level !== c.level) errors.push(`${rel}: credential level ${subject.level} does not match the entry claim ${c.level}`);
+    if (subject.tier !== c.tier) errors.push(`${rel}: credential tier ${subject.tier} does not match the entry claim ${c.tier}`);
     if (subject.scope !== c.scope) errors.push(`${rel}: credential scope ${subject.scope} does not match the entry claim ${c.scope}`);
-    const entryCategories = [...(c.categories ?? [])].sort().join(",");
-    const credentialCategories = (subject.categories ?? []).join(",");
+    const entryCategories = Array.isArray(c.categories) ? [...c.categories].sort().join(",") : "";
+    const credentialCategories = Array.isArray(subject.categories) ? subject.categories.join(",") : "";
     if (entryCategories !== credentialCategories) {
       errors.push(`${rel}: credential categories (${credentialCategories || "none"}) do not match the entry claim (${entryCategories || "none"})`);
     }

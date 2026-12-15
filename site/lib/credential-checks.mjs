@@ -5,7 +5,7 @@
  * the emit step.
  *
  * Sentinel era (registry/keys unprovisioned): dist/.well-known must NOT
- * exist, dist/credentials/ holds ONLY the published schema, no entry sits at
+ * exist, dist/credentials/ holds ONLY the published schemas, no entry sits at
  * a credential-backed status, and nothing on any page or badge says
  * verified - the sentinel provably renders nothing green.
  *
@@ -27,7 +27,7 @@ import { decodeStatusList, statusBitAt, verifyCredential } from "../../scripts/l
 import { assertBuild } from "./checks.mjs";
 import { renderGeneratedKeys } from "./data.mjs";
 
-const SCHEMA_REL = join("schema", "attestation-v1.json");
+const SCHEMAS = ["attestation-v1.json", "attestation-v2.json"].map((name) => join("schema", name));
 
 /**
  * The badge worker's generated key module must be byte-fresh against
@@ -71,20 +71,20 @@ export function assertCredentialArtifacts({ distDir, rendered, credentialData, v
   // Both eras: the worker's generated key pins are fresh and era-correct.
   assertGeneratedKeys(repoRoot, programKeys);
 
-  // The published schema ships in both eras, byte-identical, with the proof
-  // type and cryptosuite pinned as literal consts.
-  assertByteCopy(distDir, repoRoot, SCHEMA_REL, "schema/attestation-v1.json");
-  const schemaBytes = readFileSync(join(distDir, "credentials", SCHEMA_REL), "utf8");
-  for (const literal of ['"const": "DataIntegrityProof"', '"const": "eddsa-jcs-2022"']) {
-    assertBuild(schemaBytes.includes(literal), `dist/credentials/schema/attestation-v1.json lost its pinned ${literal} literal`);
+  // Both schemas ship byte-identically even before key provisioning.
+  for (const rel of SCHEMAS) {
+    assertByteCopy(distDir, repoRoot, rel, rel);
+    const proof = JSON.parse(readFileSync(join(distDir, "credentials", rel), "utf8")).properties.proof.properties;
+    assertBuild(proof.type.const === "DataIntegrityProof" && proof.cryptosuite.const === "eddsa-jcs-2022",
+      `dist/credentials/${rel} lost its pinned proof type or cryptosuite`);
   }
 
   if (!programKeys.provisioned) {
     assertBuild(!existsSync(join(distDir, ".well-known")), "unprovisioned keys must emit no dist/.well-known (no did.json on the sentinel)");
     const files = readdirSync(join(distDir, "credentials"), { recursive: true }).map(String).filter((name) => name.endsWith(".json")).sort();
     assertBuild(
-      files.join(",") === SCHEMA_REL,
-      `unprovisioned keys must ship only the schema under dist/credentials/ (found: ${files.join(", ")})`,
+      files.join(",") === SCHEMAS.join(","),
+      `unprovisioned keys must ship only the schemas under dist/credentials/ (found: ${files.join(", ")})`,
     );
     for (const entry of rendered) {
       const status = entry.conformance?.status;

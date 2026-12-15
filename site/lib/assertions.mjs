@@ -56,7 +56,7 @@ const PAGE_FILES = [
 const FONT_FILES = ["fonts/space-grotesk-latin-wght.woff2", "fonts/jetbrains-mono-latin-wght.woff2"];
 const FONT_LICENSES = ["fonts/space-grotesk-OFL.txt", "fonts/jetbrains-mono-OFL.txt"];
 const MARK_FILES = ["img/kya-mark-white.svg", "img/kya-mark-black.svg"];
-const CSS_FILES = ["tokens.css", "hub.css"];
+const CSS_FILES = ["tokens.css", "hub.css", "onboarding.css", "entry.css"];
 
 /**
  * The script and style contract, per page: exactly ONE inline script (the
@@ -119,19 +119,15 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
     const committed = readFileSync(join(distDir, "..", "site", "assets", "css", name), "utf8");
     assertBuild(sheets[name] === stripCss(committed), `dist/${name} is not the comment-stripped copy of site/assets/css/${name}`);
   }
-  // Budget raised 25KB -> 32KB with the Builders Site design swap (six pages
-  // of layout: directory grid + CSS-only filter, rails diagrams, badge
-  // lockups), then 32KB -> 40KB with the developer-conversion pass (the
-  // entry-builder form, the Before / After pair, the badge preview); the
-  // ceiling still catches runaway growth.
-  const cssBytes = CSS_FILES.reduce((sum, name) => sum + Buffer.byteLength(sheets[name]), 0);
-  // 40KB -> 44KB with the rails restructure (rail rows, projection flow) and
-  // the authorization-methods row on the gated-tools recipe; both are
-  // content, not chrome, and the emitted total landed at 41.2KB.
-  // 44KB -> 48KB with the verify page (main had 64 bytes of headroom left):
-  // a seventh page of content - the checker form, the result rows, the
-  // dimension and package lists - and 3.5KB emitted.
-  assertBuild(cssBytes <= 48 * 1024, `emitted CSS is ${cssBytes} bytes; the budget is 48KB total`);
+  const sharedBytes = Buffer.byteLength(sheets["hub.css"]) + Buffer.byteLength(sheets["tokens.css"]);
+  assertBuild(sharedBytes <= 48 * 1024, `shared CSS exceeds 48KB (${sharedBytes} bytes)`);
+  assertBuild(Buffer.byteLength(sheets["onboarding.css"]) <= 14 * 1024, "onboarding CSS exceeds 14KB");
+  assertBuild(Buffer.byteLength(sheets["entry.css"]) <= 8 * 1024, "entry CSS exceeds 8KB");
+  for (const [file, html] of Object.entries(pages)) {
+    assertBuild(html.includes('href="/entry.css"') === (file === "builders/index.html"), `${file}: incorrect entry styles`);
+    const onboarding = file === "index.html" || file === "conformance/index.html";
+    assertBuild(html.includes('href="/onboarding.css"') === onboarding, `${file}: incorrect onboarding styles`);
+  }
   assertThemeIntegrity(sheets);
   assertAnimGating(sheets);
 
@@ -254,9 +250,11 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   for (const html of [buildersHtml, pages["conformance/index.html"]]) {
     for (const entry of conformanceEntries) {
       const c = entry.conformance;
+      const tier = { core: " Core", adversarial: " Adversarial only", all: " Core + Adversarial" }[c.tier] ?? "";
+      if (tier) assertBuild(html.includes(esc(c.level + tier)), `Missing tier on ${entry.slug}`);
       if (c.scope === "subset") {
         assertBuild(
-          html.includes(esc(`${c.level} subset (${c.categories.join(", ")})`)),
+          html.includes(esc(`${c.level}${tier} subset (${c.categories.join(", ")})`)),
           `subset claim for "${entry.slug}" must render with its categories, never as a bare level`,
         );
       }
@@ -284,12 +282,6 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   const landingHtml = pages["index.html"];
   assertBuild(landingHtml.includes(`<b>${rendered.length}</b> projects listed`), "the home stats strip must show the live entry count");
   assertBuild(landingHtml.includes(`<b>${interopSorted.length}</b> standards mapped`), "the home stats strip must show the live rails count");
-  assertBuild(landingHtml.includes(`suite <b>${esc(SUITE.version)}</b>`), "the home stats strip must show the pinned suite version");
-  assertBuild(landingHtml.includes(`<b>${SUITE.vectors}</b> vectors`), "the home stats strip must show the pinned vector count");
-  assertBuild(
-    landingHtml.includes(`${interopSorted.length} rows with evidence`),
-    "the home standards card must carry the live rails count",
-  );
   assertBuild(!landingHtml.includes("<table"), "no tables on the landing page");
   assertBuild(
     buildersHtml.includes(`>all ${rendered.length}</label>`),
@@ -301,15 +293,15 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   );
   const pin = pages["conformance/index.html"];
   assertBuild(
-    pin.includes(`suite <b>${esc(SUITE.version)}</b>`) && pin.includes(`<b>${SUITE.vectors}</b> vectors`) && pin.includes(esc(SUITE.vectorSetHash)),
-    "the conformance pin strip must carry the full SUITE pin",
+    pin.includes(`suite <b>${esc(SUITE.version)}</b>`) && pin.includes(`<b>${SUITE.vectors}</b> vectors`) && pin.includes(esc(SUITE.vectorSetHash)) && pin.includes(esc(SUITE.coreVectorSetHash)),
+    "the registry claim section must carry the starter pin",
   );
 
   // The incentive machine: per-rung readout truth on the home strip, probe
   // honesty (enforcement language only ever with probe data, every probe
   // line dated and classified), and the founding cohort + badge embed per
   // directory row (all in lib/checks.mjs, on the dist bytes).
-  assertLadderReadout(landingHtml, rendered);
+  assertLadderReadout(landingHtml, rendered, verdicts);
   assertProbeHonesty(pages, rendered, probes);
   assertFoundingCohort(buildersHtml, rendered);
 

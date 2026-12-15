@@ -95,12 +95,20 @@
           ],
           "description": "Compliance level claimed, per kya-os-mcp CONFORMANCE.md."
         },
+        "tier": {
+          "enum": [
+            "core",
+            "adversarial",
+            "all"
+          ],
+          "description": "Required for suite 1.18.0. Adversarial covers only the extra cases. All combines both tiers."
+        },
         "scope": {
           "enum": [
             "full",
             "subset"
           ],
-          "description": "Whether the claim covers every vector category at the level, or a named subset. A subset never renders as a bare level."
+          "description": "Coverage within the selected tier. A subset lists the complete categories it covers."
         },
         "categories": {
           "type": "array",
@@ -187,6 +195,103 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "suiteVersion": {
+                "$ref": "#/$defs/tierVersion"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "tier"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "tier"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "tier"
+            ],
+            "properties": {
+              "scope": {
+                "const": "full"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "tier"
+            ],
+            "properties": {
+              "tier": {
+                "const": "core"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "categories": {
+                "$ref": "#/$defs/tier-core"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "tier"
+            ],
+            "properties": {
+              "tier": {
+                "const": "adversarial"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "categories": {
+                "$ref": "#/$defs/tier-adversarial"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "tier"
+            ],
+            "properties": {
+              "tier": {
+                "const": "all"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "categories": {
+                "$ref": "#/$defs/tier-all"
+              }
+            }
+          }
         }
       ],
       "description": "Conformance claim for this entry. Honesty rules: subset claims always name their categories; verified requires the credential link."
@@ -255,6 +360,65 @@
       "type": "string",
       "format": "date",
       "description": "Date the entry was added, YYYY-MM-DD."
+    }
+  },
+  "$defs": {
+    "tierVersion": {
+      "const": "1.18.0"
+    },
+    "tier-core": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "audit-integrity",
+          "card-proof",
+          "delegation-chain",
+          "did-key-resolution",
+          "did-web-resolution",
+          "entity-card",
+          "negotiation",
+          "signed-proof",
+          "status-list"
+        ]
+      },
+      "maxItems": 8
+    },
+    "tier-adversarial": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "agent-deployment",
+          "audit-integrity",
+          "card-proof",
+          "delegation-chain",
+          "did-webvh-resolution",
+          "entity-card",
+          "signed-proof",
+          "status-list",
+          "workload-identity"
+        ]
+      },
+      "maxItems": 8
+    },
+    "tier-all": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "agent-deployment",
+          "audit-integrity",
+          "card-proof",
+          "delegation-chain",
+          "did-key-resolution",
+          "did-web-resolution",
+          "did-webvh-resolution",
+          "entity-card",
+          "negotiation",
+          "signed-proof",
+          "status-list",
+          "workload-identity"
+        ]
+      },
+      "maxItems": 11
     }
   }
 }

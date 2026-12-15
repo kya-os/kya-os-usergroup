@@ -6,14 +6,10 @@
  *
  * Validates both registries first (via the shared core in scripts/validate.mjs;
  * refuses to render on any error), then emits to dist/ (gitignored):
- *   - index.html               the overview: the two-line hook, how it
- *                              works, the path, define-once + THE RAILS
- *                              panel, explore (stats strip + five cards)
- *   - builders/index.html      the directory: filterable registry rows, the
- *                              on-ramps, and the three submission paths
- *   - conformance/index.html   the program, badge first: suite pin, the
- *                              badge preview, what a verified claim gives
- *                              you, pipeline, levels, implementations
+ *   - index.html               signature comparison and Core quickstart
+ *   - builders/index.html      project directory and submission paths
+ *   - conformance/index.html   runner, explorer, claims and badges
+ *   - conformance/vectors.json pinned DIF case index for the explorer
  *   - standards/index.html     the rails matrix grouped by category
  *   - rails/index.html         the protocol rails diagram page
  *   - use-cases/index.html     the REVOKED flagship and the recipe grid
@@ -36,7 +32,7 @@
  *                              lib/badge.mjs - the verified/under-appeal/
  *                              revoked tiers render ONLY from the build's
  *                              cryptographic credential verification below
- *   - credentials/             the published credential schema (always) plus
+ *   - credentials/             the published credential schemas (always) plus
  *                              byte copies of every committed credential and
  *                              both signed status lists (provisioned era) -
  *                              each VERIFIED at build time by
@@ -95,10 +91,10 @@
  *   lib/highlight.mjs   build-time TypeScript highlighting + the copyable
  *                       code block
  *   lib/waveform.mjs    build-time seeded proof waveforms as static SVG
- *   lib/home.mjs        the overview page body (the two-line hook hero +
- *                       how it works)
- *   lib/home-sections.mjs  the overview's path, define-once, and explore
- *                       sections
+ *   lib/home.mjs        overview and the in-browser signature comparison
+ *   lib/quickstart.mjs  shared terminal and test scope selector
+ *   lib/guide.mjs       vector explorer and adapter guide
+ *   lib/suite.mjs       pinned release and commands
  *   lib/sections.mjs    the directory page bodies
  *   lib/entry-builder.mjs  the builders page's entry-builder form markup
  *   lib/program.mjs     the conformance page body
@@ -228,8 +224,9 @@ for (const page of ["builders", "conformance", "standards", "rails", "use-cases"
   mkdirSync(join(distDir, page), { recursive: true });
 }
 
-writeFileSync(join(distDir, "index.html"), renderLandingHtml({ rendered, interopSorted }));
+writeFileSync(join(distDir, "index.html"), renderLandingHtml({ rendered, interopSorted, verdicts }));
 writeFileSync(join(distDir, "builders", "index.html"), renderBuildersHtml({ rendered, interopSorted, probes, verdicts }));
+copyFileSync(join(here, "assets", "vectors.json"), join(distDir, "conformance", "vectors.json"));
 writeFileSync(join(distDir, "conformance", "index.html"), renderConformanceHtml({ rendered, verdicts }));
 writeFileSync(join(distDir, "standards", "index.html"), renderStandardsHtml({ interopSorted }));
 writeFileSync(join(distDir, "rails", "index.html"), renderRailsHtml({ interopSorted }));
@@ -248,15 +245,14 @@ for (const [name, contents] of renderBadgeFiles(rendered, verdicts)) {
   writeFileSync(join(distDir, "badge", name), contents);
 }
 
-// Credential artifacts: the published schema always; each committed
+// Credential artifacts: the published schemas always; each committed
 // credential, both signed status lists, and /.well-known/did.json (the
 // did:web issuer document, from the committed publics) only in the
 // provisioned era - the sentinel emits nothing green and no DID.
 mkdirSync(join(distDir, "credentials", "schema"), { recursive: true });
-copyFileSync(
-  join(repoRoot, "registry", "credentials", "schema", "attestation-v1.json"),
-  join(distDir, "credentials", "schema", "attestation-v1.json"),
-);
+for (const name of ["attestation-v1.json", "attestation-v2.json"]) {
+  copyFileSync(join(repoRoot, "registry", "credentials", "schema", name), join(distDir, "credentials", "schema", name));
+}
 const { programKeys, credentials, statusLists } = credentialData;
 for (const { id32 } of credentials) {
   copyFileSync(join(repoRoot, "registry", "credentials", `${id32}.json`), join(distDir, "credentials", `${id32}.json`));

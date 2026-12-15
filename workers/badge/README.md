@@ -47,7 +47,8 @@ For an entry at status `verified` or `revoked`, the worker re-verifies at reques
 3. Schema and temporal checks: `proof.proofPurpose` must be `assertionMethod`, and `proof.created` must be present (the cryptosuite checks it only when set, and the program sets it on every proof).
    `validFrom` must be the program's own timestamp, `YYYY-MM-DDThh:mm:ssZ` on a day its month has, and must be less than 300s in the future (the clock skew).
    **Any** `validUntil` is a schema violation: the credential design deliberately has no expiry (currency lives in suite supersession, recorded in its `termsOfUse`), so no "expired" state exists.
-4. Binding checks: the credential `id` must recompute from the URL's `<id32>`, and the subject's claim must reproduce the allowlist's honest label - a subset never renders as a bare level, and a credential for some other claim cannot ride this slug.
+4. The credential `id` must match the URL’s `<id32>`. The signed claim must reproduce the allowlist label.
+   For [v2 credentials](../../registry/credentials/schema/attestation-v2.json), the worker also checks the tier’s hashes, count and permitted categories and recomputes the deterministic ID. Adversarial covers the full set minus Core, so it binds both hashes. Existing v1 credentials retain their original labels and IDs.
 5. Read the revocation and suspension bits from the two Bitstring status lists at `https://builders.kya-os.org/credentials/status/{revocation,suspension}-1.json` (which the credential's own status entries must name).
    Each list is a signed credential, verified against the pinned **status** key its proof names and held to the same policy before any bit is read.
    That is the same `@context`, purpose and `created` rules, a `validFrom` in the program's timestamp form less than the same clock skew in the future, and no `validUntil`.
@@ -62,7 +63,7 @@ States, precedence top to bottom, in the static tier's exact rendering grammar:
 | `✓ <claim> verified` | green | proof valid, both bits clear |
 | `unverified` | grey | unprovisioned keys, or any failure anywhere (worker-only: the static build refuses instead of rendering it) |
 
-Honesty rules: the label cell is always `KYA-OS`; a subset claim renders its categories (`L1 subset (signed-proof)`) and never a bare level - the allowlist ships the precomputed honest label and the worker cross-checks the credential against it.
+The badge keeps the level and the tier. A complete Core run displays `L1 Core`, the additional cases display `L1 Adversarial only`, and the combined run displays `L1 Core + Adversarial`. For a subset, the badge shows `L1 Core subset`. The allowlist and signed credential carry the exact categories. The worker checks the full label, including those categories, before shortening it for display.
 
 The three credential-backed states also carry the **signature wave**: bars seeded by the `proof.proofValue` this request just verified (`wave.mjs`), so a verified badge is a fingerprint of the signature behind it, and a reissued credential redraws it.
 The rungs below the credential boundary, and `unverified`, stay flat - there is no signature to fingerprint.
@@ -265,6 +266,7 @@ preflight.mjs            the deploy preflight's command line: runs the
 preflight-checks.mjs     the deploy preflight's checks and verdict: this
                          worker's own checks against the live documents,
                          before every deploy, no I/O of their own
+tiers.mjs                tier inventory pins and v2 credential ID verification
 wave.mjs                 the signature wave: seed from proof.proofValue,
                          badge bars (self-contained copy of the math in
                          site/lib/waveform.mjs - build-asserted)

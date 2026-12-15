@@ -45,7 +45,7 @@ jobs:
             exit 0
           fi
           # 0 = in sync, 1 = drift (issue below). Anything else means the
-          # watcher itself failed (e.g. the pin regex missed) - that must be
+          # watcher itself failed (e.g. invalid tier counts) - that must be
           # RED, never mistaken for an outage, and never filed as drift.
           if [ "$CODE" != "0" ] && [ "$CODE" != "1" ]; then
             echo "::error::suite-watch failed (exit $CODE) - the watcher itself is broken, not the upstream."
@@ -64,7 +64,7 @@ jobs:
           # Drift: one rolling issue, refreshed in place.
           gh label create suite-drift --description "Upstream conformance suite moved" --color D93F0B 2>/dev/null || true
           NUM=$(gh issue list --label suite-drift --state open --json number -q '.[0].number // empty')
-          TITLE="Conformance suite drift: upstream moved past our pins"
+          TITLE="Conformance suite drift: review pins and prior claims"
           if [ -n "$NUM" ]; then
             gh issue edit "$NUM" --title "$TITLE" --body "$REPORT"
             echo "Updated open drift issue #$NUM."

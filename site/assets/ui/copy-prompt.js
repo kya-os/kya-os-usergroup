@@ -22,7 +22,10 @@ for (const button of document.querySelectorAll("button[data-copy-target]")) {
       // manual path instead of failing silently.
       const details = source.closest("details");
       if (details) details.open = true;
-      return;
+      const visible = source.hidden ? document.querySelector(`[data-snippet="${source.id}"]`) ?? source : source;
+      const selection = window.getSelection();
+      if (selection) selection.selectAllChildren(visible);
+      button.textContent = "Copy manually";
     }
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {

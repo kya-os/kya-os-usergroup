@@ -25,7 +25,7 @@ function init(form) {
 
   function render() {
     const slug = form.elements.namedItem("slug").value.trim() || placeholder;
-    const seed = claimWaveSeed(slug, { level: form.elements.namedItem("level").value, scope: "full" });
+    const seed = claimWaveSeed(slug, { level: form.elements.namedItem("level").value, tier: form.elements.namedItem("tier").value, scope: "full" });
     // The waveform module emits an SVG string of numbers only (the seed is
     // hashed, never printed), parsed as a document rather than assigned as
     // markup. Parsed as HTML on purpose: the string carries no xmlns (it is

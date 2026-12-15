@@ -71,6 +71,7 @@
  */
 import { verifyEddsaJcs2022, ed25519KeyFromMultibase, bitstringStatusAt, isDateTimeStamp, jcsCanonicalize } from "./verify.mjs";
 import { WAVE_WIDTH, credentialWaveSeed, waveRects } from "./wave.mjs";
+import { credentialTier } from "./tiers.mjs";
 import { BADGE_ALLOWLIST } from "./generated-allowlist.mjs";
 import { PINNED_ISSUER_KEYS, PINNED_STATUS_KEYS, PROVISIONED } from "./generated-keys.mjs";
 
@@ -312,14 +313,16 @@ export async function resolveBadgeState(entry, { fetchImpl, issuerKeys, statusKe
   // and a credential for some other claim cannot ride this slug.
   if (credential.id !== `urn:kya:conf:${urlMatch[1]}`) throw new Error("credential id does not match its canonical URL");
   const subject = credential.credentialSubject ?? {};
+  const tier = await credentialTier(credential, `${CREDENTIALS_BASE}/schema`);
+  const title = tier === undefined ? subject.level : `${subject.level} ${tier}`;
   let label;
   if (subject.scope === "subset") {
     if (!Array.isArray(subject.categories) || subject.categories.length === 0) {
       throw new Error("subset credential carries no categories - a subset never renders as a bare level");
     }
-    label = `${subject.level} subset (${subject.categories.join(", ")})`;
+    label = `${title} subset (${subject.categories.join(", ")})`;
   } else if (subject.scope === "full") {
-    label = `${subject.level} full`;
+    label = tier === undefined ? `${title} full` : title;
   } else {
     throw new Error(`credential scope must be full or subset, got ${subject.scope}`);
   }

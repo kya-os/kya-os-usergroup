@@ -8,9 +8,9 @@
  * fork and not whatever a moved tag now points at.
  *
  * A category whose adapter method is still the NotImplementedError stub is
- * left out of the report and listed as skipped, so implementing only the
- * categories you cover yields a subset report, which `npm run claim` labels
- * as one. A method that answers any vector is reported in full: a
+ * recorded as skipped in the report. A partial implementation can claim
+ * only the categories it ran within the selected tier. A method that
+ * answers any vector is reported in full. Any subsequent
  * NotImplementedError it throws for other inputs counts as a mismatch.
  *
  * Exit codes: 0 = every reported vector matched, 1 = mismatches (report still
@@ -22,9 +22,10 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadVectors } from '../suite/loader.js';
-import { formatReport, runConformance, type ConformanceReport } from '../suite/runner.js';
-import type { ConformanceAdapter, ConformanceVector } from '../suite/types.js';
+import { parseArgs } from 'node:util';
+import { filterVectorsByTier, loadCoreVectorIds, loadVectors } from '../suite/loader.js';
+import { runConformance, type ConformanceReport, type VectorRunResult } from '../suite/runner.js';
+import type { ConformanceAdapter, ConformanceVector, VectorTier } from '../suite/types.js';
 import { StarterAdapter } from './adapter.js';
 
 // Compiled location is dist/src/run.js, so the repo root is two levels up.
@@ -39,6 +40,9 @@ const CATEGORY_METHOD = {
   'status-list': 'verifyStatusList',
   'did-key-resolution': 'resolveDidKey',
   'did-web-resolution': 'resolveDidWeb',
+  'did-webvh-resolution': 'resolveDidWebvh',
+  'agent-deployment': 'verifyAgentDeployment',
+  'workload-identity': 'verifyWorkloadIdentity',
   'card-proof': 'verifyCardProof',
   'entity-card': 'verifyEntityCard',
   'audit-integrity': 'verifyAuditIntegrity',
@@ -79,18 +83,30 @@ function trackStubs(adapter: ConformanceAdapter): {
   };
 }
 
-/** The report without the skipped categories, with its totals recomputed. */
-function withoutCategories(report: ConformanceReport, skipped: ReadonlySet<string>): ConformanceReport {
-  const results = report.results.filter((r) => !skipped.has(r.category));
-  const passed = results.filter((r) => r.ok).length;
-  return {
-    ...report,
-    total: results.length,
-    passed,
-    failed: results.length - passed,
-    results,
-    allMatched: passed === results.length,
-  };
+// Keep one row per selected ID. Only methods that never answered may be
+// skipped. A throw after any answer remains a harness failure.
+function classify(report: ConformanceReport, stubs: ReadonlySet<string>, tier: VectorTier) {
+  const results = report.results.map((r): VectorRunResult => {
+    if (!stubs.has(CATEGORY_METHOD[r.category])) return r;
+    const { detail, ...rest } = r;
+    return { ...rest, actual: 'skipped', ok: false };
+  });
+  const skipped = results.filter((r) => r.actual === 'skipped').length;
+  const failed = results.length - report.passed - skipped;
+  return { ...report, tier, results, skipped, failed, allMatched: failed === 0 };
+}
+
+function requestedTier(): VectorTier {
+  const { values } = parseArgs({ options: { tier: { type: 'string' } } });
+  const envTier = process.env.CLAIM_TIER || undefined;
+  if (values.tier !== undefined && envTier !== undefined && envTier !== values.tier) {
+    throw new Error('--tier disagrees with CLAIM_TIER');
+  }
+  const tier = values.tier ?? envTier ?? 'core';
+  if (tier !== 'core' && tier !== 'adversarial' && tier !== 'all') {
+    throw new Error('Use --tier core, --tier adversarial or --tier all.');
+  }
+  return tier;
 }
 
 async function main(): Promise<void> {
@@ -102,34 +118,27 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
-  const vectors = loadVectors(VECTORS_DIR);
+  const tier = requestedTier();
+  const coreIds = loadCoreVectorIds(join(ROOT, 'suite', 'core-tier.json'));
+  const vectors = filterVectorsByTier(loadVectors(VECTORS_DIR), tier, coreIds);
+  console.log(`Running ${tier} (${vectors.length} vectors)`);
   const { adapter, stubbedOnly } = trackStubs(new StarterAdapter());
-  const full = await runConformance(adapter, vectors);
-
-  const stubs = stubbedOnly();
-  const categories = [...new Set(vectors.map((v) => v.category))];
-  const skipped = categories.filter((c) => stubs.has(CATEGORY_METHOD[c]));
-  const report = withoutCategories(full, new Set(skipped));
-
-  if (report.total === 0) {
-    console.error('No adapter method is implemented yet: every one still throws NotImplementedError.');
-    console.error('Implement the methods in src/adapter.ts for the categories your implementation covers.');
+  const report = classify(await runConformance(adapter, vectors), stubbedOnly(), tier);
+  if (report.total === report.skipped) {
+    console.error(`No implemented method ran for ${tier}. Implement a method in src/adapter.ts or choose another tier.`);
     process.exit(3);
   }
 
   writeFileSync(REPORT_PATH, `${JSON.stringify(report, null, 2)}\n`);
-
-  console.log(formatReport(report));
-  if (skipped.length > 0) {
-    console.log('');
-    console.log('Skipped, adapter method not implemented:');
-    for (const category of skipped) console.log(`  - ${category} (${CATEGORY_METHOD[category]})`);
-    console.log('This report covers a subset of the suite; `npm run claim` will label the claim a subset.');
+  const skipped = new Set<string>();
+  for (const r of report.results) {
+    if (r.actual === 'skipped') skipped.add(r.category);
+    else if (!r.ok) console.error(`[FAIL] ${r.id}: expected ${r.expected}, got ${r.actual}. ${r.detail ?? ''}`);
   }
-  console.log('');
+  console.log(`${report.adapter}: ${report.passed} passed, ${report.failed} failed, ${report.skipped} skipped of ${report.total} selected`);
+  if (skipped.size) console.log(`Subset only. Skipped categories: ${[...skipped].sort().join(', ')}`);
   console.log(`Report written to ${REPORT_PATH}`);
-
-  process.exit(report.allMatched ? 0 : 1);
+  process.exitCode = report.allMatched ? 0 : 1;
 }
 
 main().catch((error: unknown) => {

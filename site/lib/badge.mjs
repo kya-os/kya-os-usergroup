@@ -67,7 +67,7 @@ const STATE_COLORS = {
  * the full claim string live in the implementations table and the
  * credential, not the artifact.
  */
-const badgeLabel = (c) => (c.scope === "subset" ? `${c.level} subset` : c.level);
+const badgeLabel = (c) => conformanceLabel(c).replace(/ \(.*\)$/, "").replace(/ full$/, "");
 
 /**
  * The badge state for one rendered entry: honest message + tier color.

@@ -1,23 +1,7 @@
-// page-fx - the hub's motion layer, adapted from the Builders Site design
-// handoff's page-fx.js (itself ported from kya-os.org's src/ui/*): Title
-// decrypt, GlitchText hover scramble, ScrollSkew, and the 400ms
-// FadeTransition between pages, driven by one initPageFx sequence.
-//
-// HUB ADAPTATIONS, all deliberate:
-//   - Gated: the whole module is inert unless the inline theme script added
-//     html.js-anim (never under prefers-reduced-motion, re-checked here), so
-//     reduced-motion visitors get no animation AND no link interception, and
-//     no-JS visitors get a fully visible static page from CSS alone.
-//   - The staggered fadeUp entries live in the stylesheet as paused
-//     animations under html.js-anim (.fx / .fxd-*); this module only flips
-//     them to running - the handoff's paused+release pattern mapped onto the
-//     hub's gating. window.__pageFxInit is the inline script's 2.5s failsafe
-//     handshake: if this module never runs, the class is removed and the CSS
-//     releases everything.
-//   - FadeTransition paints its overlay via the .fade-overlay class (all
-//     styling in hub.css, gated), and never intercepts modified clicks
-//     (cmd/ctrl/shift/alt or a non-left button), so open-in-new-tab keeps
-//     working - the handoff swallows cmd+click, a real bug.
+// Keep browser navigation, anchor links and history native. The motion
+// layer animates titles, page entries and a decorative layer on nav labels.
+// The inline js-anim gate and failsafe leave the site readable with motion
+// reduced or this module unavailable.
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
@@ -92,71 +76,56 @@ export class Title {
   }
 }
 
-// GlitchText - hover scramble for the opted-in nav links.
-export class GlitchText {
-  constructor(element, options = {}) {
-    this.element = element;
-    this.originalText = element.textContent;
-    this.isGlitching = false;
-    this.options = { glitchChars: "!<>-_\\/[]{}=+*^?#_", iterations: 3, speed: 50, ...options };
-    this.element.addEventListener("mouseenter", () => this.glitch());
-  }
-  async glitch() {
-    if (this.isGlitching) return;
-    this.isGlitching = true;
-    const original = this.originalText;
-    for (let iteration = 0; iteration < this.options.iterations; iteration++) {
-      let scrambled = "";
-      for (const char of original) {
-        scrambled += char === " " ? " " : Math.random() > 0.5 ? this.options.glitchChars[Math.floor(Math.random() * this.options.glitchChars.length)] : char;
-      }
-      this.element.textContent = scrambled;
-      this.element.classList.add("glitching");
-      await wait(this.options.speed);
-    }
-    this.element.textContent = original;
-    this.element.classList.remove("glitching");
-    this.isGlitching = false;
-  }
-}
+// Never replace a link's text. Position the temporary glyphs over the
+// original letters so proportional characters cannot move neighboring links.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const forcedColors = matchMedia("(forced-colors: active)");
+const symbols = "!<>-_/[]{}=+*^?#";
 
-// FadeTransition - the 400ms fade overlay between pages (replaces the old
-// scanline wipe). Only plain left clicks on same-origin, non-hash links are
-// intercepted; bfcache restores and tab re-focus reset a stuck overlay.
-export class FadeTransition {
-  constructor() {
-    this.isTransitioning = false;
-    const existing = document.querySelector(".fade-overlay");
-    if (existing) existing.remove();
-    this.overlay = document.createElement("div");
-    this.overlay.className = "fade-overlay";
-    document.body.appendChild(this.overlay);
-    this.interceptLinks();
-    window.addEventListener("pageshow", (event) => { if (event.persisted) this.reset(); });
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && this.isTransitioning) this.reset();
+function scrambleOnHover(label) {
+  const link = label.parentElement;
+  const text = label.firstChild;
+  const letters = [...text.data];
+  let played = false;
+  let timer;
+  function restore() {
+    clearTimeout(timer);
+    label.classList.remove("glitching");
+    label.querySelectorAll("[data-glyph]").forEach((slot) => slot.remove());
+  }
+  // Wait for an actual pointer movement. A new page under a stationary
+  // cursor should not start a second animation after a click.
+  link.addEventListener("pointermove", (event) => {
+    if (played || event.pointerType === "touch" || reducedMotion.matches || forcedColors.matches) return;
+    played = true;
+    const origin = label.getBoundingClientRect().left;
+    const range = document.createRange();
+    const slots = letters.map((letter, i) => {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      const slot = document.createElement("span");
+      slot.setAttribute("aria-hidden", "true");
+      slot.style.left = `${range.getBoundingClientRect().left - origin}px`;
+      return slot;
     });
-  }
-  reset() {
-    this.isTransitioning = false;
-    this.overlay.classList.remove("active");
-  }
-  interceptLinks() {
-    document.addEventListener("click", async (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target.closest("a");
-      if (!link) return;
-      const href = link.getAttribute("href");
-      if (!href || href.startsWith("http") || href.startsWith("#") || href.startsWith("mailto:")) return;
-      if (link.target === "_blank" || link.hasAttribute("data-no-transition")) return;
-      event.preventDefault();
-      if (this.isTransitioning) return;
-      this.isTransitioning = true;
-      this.overlay.classList.add("active");
-      await wait(400);
-      window.location.href = href;
-    });
-  }
+    label.append(...slots);
+    label.classList.add("glitching");
+    let frame = 0;
+    function draw() {
+      if (frame === 3 || reducedMotion.matches) return restore();
+      slots.forEach((slot, i) => {
+        const noise = letters[i] !== " " && i % 3 === frame;
+        slot.dataset.glyph = noise ? symbols[Math.floor(Math.random() * symbols.length)] : letters[i];
+        slot.classList.toggle("noise", noise);
+      });
+      frame++;
+      timer = setTimeout(draw, 50);
+    }
+    draw();
+  });
+  link.addEventListener("pointerdown", restore);
+  link.addEventListener("pointerleave", () => { played = false; restore(); });
+  window.addEventListener("pagehide", restore);
 }
 
 // ScrollSkew - velocity-based skew on scroll, with the handoff's dead zone
@@ -200,7 +169,7 @@ export class ScrollSkew {
 export async function initPageFx() {
   if (window.__pageFxInit) return;
   window.__pageFxInit = true;
-  new FadeTransition();
+  document.querySelectorAll(".topnav [data-glitch]").forEach(scrambleOnHover);
   const titleEl = document.querySelector("[data-title-reveal]");
   const title = titleEl ? new Title(titleEl, { revealDelay: 0, letterDelay: 30, glitchIterations: 3 }) : null;
   window.addEventListener("pageshow", (e) => { if (e.persisted && title) title.restore(); });
@@ -218,16 +187,8 @@ export async function initPageFx() {
     // decrypt failure - the release below must run no matter what.
     fx.forEach((el) => { el.style.animationPlayState = "running"; });
   }
-  // A still page (main[data-still], the builders directory) keeps one
-  // motion of its own - the signature wave - so the nav scramble and the
-  // scroll skew stand down there.
   const main = document.querySelector("main");
   const still = main?.hasAttribute("data-still") ?? false;
-  if (!still) {
-    document.querySelectorAll("[data-glitch]").forEach((el) => {
-      if (el.children.length === 0) new GlitchText(el);
-    });
-  }
   if (main && !still) {
     // 1:1 with kya-os.org, measured in pixels rather than degrees.
     //
@@ -251,13 +212,31 @@ export async function initPageFx() {
   }
 }
 
-// The inline theme script sets html.js-anim only when prefers-reduced-motion
-// does not match; re-checking both keeps this module fully inert (no hidden
-// content, no link interception) for reduced-motion visitors and for any
-// page whose gate did not run.
+// Native navigation remains usable without the motion module.
+const resources = document.querySelector(".resources");
+const menu = document.getElementById("nav-toggle");
+function dismissNavigation({ target, type }) {
+  const followLink = type === "click" && target.closest("a");
+  if (followLink || !resources.contains(target)) resources.open = false;
+  if (followLink || !target.closest(".topnav")) menu.checked = false;
+}
+document.addEventListener("focusin", dismissNavigation);
+document.addEventListener("click", dismissNavigation);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (resources.open) {
+    resources.open = false;
+    resources.querySelector("summary").focus();
+  } else if (menu.checked) {
+    menu.checked = false;
+    menu.focus();
+  }
+});
+
+// Recheck the motion preference in case it changed since the theme script ran.
 const animated =
   document.documentElement.classList.contains("js-anim") &&
-  !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  !reducedMotion.matches;
 
 if (animated) {
   if (document.readyState === "loading") {

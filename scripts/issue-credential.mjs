@@ -10,7 +10,7 @@
  *   public half is not in registry/keys/program-keys.json; a slug without a
  *   registry entry; an entry not at status in-verification; any mismatch
  *   between the workflow inputs and the entry's claimed level / scope /
- *   categories / suiteVersion; a duplicate issuance (the deterministic id
+ *   tier / categories / suiteVersion; a duplicate issuance (the deterministic id
  *   already committed); a `supersedes` credential that is not this entry's
  *   or is already revoked; allocation-ledger inconsistency; a status list whose
  *   current proof does not verify; and finally the full site build - which
@@ -33,7 +33,7 @@
  *
  * Usage: node scripts/issue-credential.mjs --slug S --subject-id URL_OR_DID
  *   --impl-name N --impl-version V --git-commit SHA40 --level L1|L2|L3
- *   --scope full|subset [--categories a,b] --package-version SEMVER
+ *   --scope full|subset [--tier core|adversarial|all] [--categories a,b] --package-version SEMVER
  *   --verdict-url URL [--impl-repo URL] [--summary PATH] [--pr-body PATH]
  * (--impl-repo defaults to the entry's repo field; GitHub's 10-input
  * workflow_dispatch cap is why it is not a workflow input.)
@@ -60,6 +60,7 @@ import {
   verifyStatusListAgainstCommittedKey,
 } from "./lib/attest.mjs";
 import { decodePrivateKeyMultibase, encodePublicKeyMultibase, publicRawFromSeed } from "./lib/keys.mjs";
+import { conformanceLabel } from "./lib/builder-entry.mjs";
 import { validateRegistry } from "./validate.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -81,6 +82,7 @@ const { values: args } = parseArgs({
     "git-commit": { type: "string" },
     level: { type: "string" },
     scope: { type: "string" },
+    tier: { type: "string" },
     categories: { type: "string" },
     "package-version": { type: "string" },
     "verdict-url": { type: "string" },
@@ -92,6 +94,14 @@ for (const required of ["slug", "subject-id", "impl-name", "impl-version", "git-
   if (args[required] === undefined || args[required] === "") fail(`--${required} is required`);
 }
 if (!/^https:\/\//.test(args["verdict-url"])) fail("--verdict-url must be an https URL (the public verdict thread)");
+
+// The workflow uses a combined selector so the reviewer explicitly
+// approves both dimensions. Untiered full/subset keep their v1 meaning.
+const selected = /^(?:(core|adversarial|all)\/)?(full|subset)$/.exec(args.scope);
+if (!selected) fail("invalid scope or tier/scope selection");
+if (args.tier !== undefined && selected[1] !== undefined) fail("specify the tier only once");
+const tier = args.tier ?? selected[1];
+const scope = selected[2];
 
 // ── keys: env privates must match the committed publics ─────────────────────
 const { programKeys, errors: preErrors } = validateRegistry();
@@ -140,7 +150,8 @@ if (!entryIdentities.includes(args["subject-id"])) {
 }
 const categories = args.categories === undefined || args.categories === "" ? undefined : args.categories.split(",").map((c) => c.trim()).filter(Boolean);
 if (claim.level !== args.level) fail(`input level ${args.level} does not match the entry's claim (${claim.level})`);
-if (claim.scope !== args.scope) fail(`input scope ${args.scope} does not match the entry's claim (${claim.scope})`);
+if (claim.tier !== tier) fail(`input tier ${tier ?? "legacy"} does not match the entry's claim (${claim.tier ?? "legacy"})`);
+if (claim.scope !== scope) fail(`input scope ${scope} does not match the entry's claim (${claim.scope})`);
 const inputCategories = [...(categories ?? [])].sort().join(",");
 const claimCategories = [...(claim.categories ?? [])].sort().join(",");
 if (inputCategories !== claimCategories) {
@@ -180,7 +191,8 @@ try {
       digest: { gitCommit: args["git-commit"] },
     },
     level: args.level,
-    scope: args.scope,
+    tier,
+    scope,
     categories,
     packageVersion: args["package-version"],
     statusIndex,
@@ -241,6 +253,7 @@ writeFileSync(allocationsPath, JSON.stringify(allocations, null, 2) + "\n");
 const attestationUrl = `${CREDENTIALS_BASE}/${credential.id.slice("urn:kya:conf:".length)}.json`;
 entry.conformance = {
   level: claim.level,
+  ...(tier !== undefined ? { tier } : {}),
   scope: claim.scope,
   ...(claim.categories !== undefined ? { categories: claim.categories } : {}),
   suiteVersion: claim.suiteVersion,
@@ -266,7 +279,8 @@ const summary = {
   attestationUrl,
   statusIndex,
   ...(superseded !== undefined ? { supersedes: superseded.credentialId } : {}),
-  claim: `${claim.level} ${claim.scope}${claim.categories ? ` (${claim.categories.join(", ")})` : ""}`,
+  claim: conformanceLabel(claim),
+  ...(tier !== undefined ? { tier, scope, suite: credential.credentialSubject.suite } : {}),
   gitCommit: args["git-commit"],
   verdictUrl: args["verdict-url"],
   validFrom,
@@ -287,7 +301,9 @@ if (args["pr-body"]) {
       `| subject | ${args["subject-id"]} |`,
       `| implementation | ${args["impl-name"]}@${args["impl-version"]} |`,
       `| code digest | \`${args["git-commit"]}\` |`,
-      `| suite | ${credential.credentialSubject.suite.suiteVersion} (${credential.credentialSubject.suite.vectorCount} vectors) |`,
+      `| suite | ${credential.credentialSubject.suite.suiteVersion} (${credential.credentialSubject.suite.vectorCount} vectors in the inventory) |`,
+      `| vector set hash | \`${credential.credentialSubject.suite.vectorSetHash}\` |`,
+      ...(tier === "adversarial" ? [`| excluded Core hash | \`${credential.credentialSubject.suite.coreVectorSetHash}\` |`] : []),
       `| status index | ${statusIndex} (revocation-1 + suspension-1) |`,
       `| attestation URL | ${attestationUrl} (live after merge) |`,
       ...(superseded !== undefined

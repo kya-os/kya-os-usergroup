@@ -4,12 +4,12 @@
  * and everything this repo pins against it.
  *
  * Upstream truth: conformance/SUITE-MANIFEST.json on main in
- * decentralized-identity/kya-os-mcp (suiteVersion + vectorSetHash, themselves
+ * decentralized-identity/kya-os-mcp (suite version, Core and full hashes, counts
  * gated upstream by the suite-immutability tests).
  *
  * Local claims checked:
- *   1. The starter pin — EXPECTED_VECTOR_SET_HASH in
- *      conformance/starter/scripts/fetch-suite.mjs. Stale pin => exit 1.
+ *   1. The starter release in
+ *      conformance/starter/scripts/pin.mjs. Stale pin => exit 1.
  *   2. Registry conformance claims — registry/builders/*.json entries whose
  *      `conformance.suiteVersion` is behind the current suite. These are NOT
  *      failures (a claim verified at 1.0.0 stays true), but they are listed so
@@ -22,18 +22,18 @@
  *
  * Exit codes: 0 in sync, 1 starter pin drifted, 2 cannot reach upstream
  * (transient - the workflow warns and passes), 3 local parse/contract
- * failure (the watcher itself is broken - the workflow MUST fail, or a
- * regex miss would wear an outage's disguise and rot silently).
+ * failure (the watcher itself is broken - the workflow MUST fail, or an
+ * invalid pin would wear an outage's disguise and rot silently).
  */
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { PIN } from "../conformance/starter/scripts/pin.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST_URL =
   "https://raw.githubusercontent.com/decentralized-identity/kya-os-mcp/main/conformance/SUITE-MANIFEST.json";
-const FETCH_SUITE = join(ROOT, "conformance/starter/scripts/fetch-suite.mjs");
 const BUILDERS_DIR = join(ROOT, "registry/builders");
 
 function semverLt(a, b) {
@@ -43,6 +43,20 @@ function semverLt(a, b) {
     if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
   }
   return false;
+}
+
+export function changedPins(manifest) {
+  const fields = ["suiteVersion", "vectorSetHash", "coreVectorSetHash", "vectorCount", "coreVectorCount", "adversarialVectorCount"];
+  for (const pin of [manifest, PIN]) {
+    if (!/^\d+\.\d+\.\d+$/.test(pin?.suiteVersion) ||
+        ![pin.vectorSetHash, pin.coreVectorSetHash].every((v) => /^sha256:[a-f0-9]{64}$/.test(v)) ||
+        ![pin.coreVectorCount, pin.adversarialVectorCount, pin.vectorCount].every((v) => Number.isSafeInteger(v) && v > 0) ||
+        pin.coreVectorCount + pin.adversarialVectorCount !== pin.vectorCount) {
+      throw new Error("Invalid suite pin, expected two hashes and consistent tier counts");
+    }
+  }
+  if (manifest.fullVectorSetHash !== manifest.vectorSetHash) throw new Error("Conflicting full suite hashes");
+  return fields.filter((key) => manifest[key] !== PIN[key]);
 }
 
 async function main() {
@@ -57,33 +71,20 @@ async function main() {
     console.error(`Cannot reach upstream SUITE-MANIFEST (${err.message}).`);
     process.exit(2);
   }
+  const changes = changedPins(manifest);
   const { suiteVersion, vectorSetHash } = manifest;
-  if (!suiteVersion || !vectorSetHash) {
-    // Reachable but contract-broken is a signal, not an outage: fail hard.
-    console.error("Upstream manifest is missing suiteVersion/vectorSetHash.");
-    process.exit(3);
-  }
-
-  const starterSrc = readFileSync(FETCH_SUITE, "utf8");
-  const pinnedHash = starterSrc.match(
-    /EXPECTED_VECTOR_SET_HASH\s*=\s*\n?\s*'([^']+)'/
-  )?.[1];
-  const pinnedRef = starterSrc.match(/PINNED_REF = '([^']+)'/)?.[1];
-  if (!pinnedHash || !pinnedRef) {
-    console.error("Could not parse the starter pin out of fetch-suite.mjs.");
-    process.exit(3);
-  }
+  const pinnedRef = PIN.ref;
 
   const staleClaims = [];
   for (const file of readdirSync(BUILDERS_DIR).filter((f) => f.endsWith(".json"))) {
     const entry = JSON.parse(readFileSync(join(BUILDERS_DIR, file), "utf8"));
     const claimed = entry?.conformance?.suiteVersion;
     if (claimed && semverLt(claimed, suiteVersion)) {
-      staleClaims.push({ file, claimed });
+      staleClaims.push({ file, claimed, status: entry.conformance.status });
     }
   }
 
-  const pinFresh = pinnedHash === vectorSetHash;
+  const pinFresh = changes.length === 0;
   if (pinFresh && staleClaims.length === 0) {
     console.log(
       `OK — starter pin (${pinnedRef}) matches suite ${suiteVersion} (${vectorSetHash}); all registry claims current.`
@@ -93,25 +94,26 @@ async function main() {
 
   // Markdown report, consumed verbatim as the issue body by suite-watch.yml.
   const lines = [
-    `Upstream suite moved: **${suiteVersion}** (\`${vectorSetHash}\`).`,
+    `DIF suite **${suiteVersion}** covers ${manifest.coreVectorCount} Core and ${manifest.adversarialVectorCount} additional cases.`,
+    `Core \`${manifest.coreVectorSetHash}\` · Full \`${vectorSetHash}\``,
     "",
   ];
   if (!pinFresh) {
     lines.push(
-      `- [ ] **Starter pin is stale** — \`fetch-suite.mjs\` pins \`${pinnedRef}\` (\`${pinnedHash}\`). Bump \`PINNED_REF\`, \`PINNED_COMMIT\`, \`EXPECTED_VECTOR_SET_HASH\`, and \`EXPECTED_HARNESS_HASHES\` together, run \`npm run fetch-suite\` to verify, and update the vector counts in the two READMEs.`
+      `- [ ] Starter ${pinnedRef} differs in ${changes.join(", ")}. Review the release, update the starter pin and harness digests, regenerate the explorer and check both hashes. Retain historic verification rules.`
     );
   }
-  for (const { file, claimed } of staleClaims) {
-    lines.push(
-      `- [ ] \`registry/builders/${file}\` verified at suite **${claimed}** — still true, but behind ${suiteVersion}; re-run the starter and re-attest (issue-credential flow) to advance the claim.`
-    );
+  for (const { file, claimed, status } of staleClaims) {
+    lines.push(`- [ ] \`registry/builders/${file}\` records suite **${claimed}** (${status}). A new claim requires a fresh run.`);
   }
-  lines.push(
-    "",
-    "Pins are attestations: nothing here is auto-bumped. Check items off as the human path (verify → attest → pin) completes them."
-  );
+  lines.push("", "Existing claims keep their recorded versions. This check changes no pins or credentials.");
   console.log(lines.join("\n"));
   process.exit(pinFresh ? 0 : 1);
 }
 
-await main();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 3;
+  });
+}

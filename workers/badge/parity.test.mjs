@@ -74,7 +74,7 @@ const STATUS_VM = `${ISSUER_DID}#conformance-status-1`;
 
 // `options` reaches signCredential, so a reissue (a fresh `created`, hence a
 // fresh signature over the same claim) is one argument away.
-function signedSample(options) {
+function signedSample(options, claim = {}) {
   const credential = buildCredential({
     subjectId: "https://example.com/impl",
     implementation: { name: "Parity Fixture", version: "1.2.3", repo: "https://example.com/repo", digest: { gitCommit: "b".repeat(40) } },
@@ -84,6 +84,7 @@ function signedSample(options) {
     packageVersion: "1.14.0",
     statusIndex: 7,
     validFrom: "2026-01-01T00:00:00Z",
+    ...claim,
   });
   return signCredential(credential, issuer.seed, ISSUER_VM, options);
 }
@@ -227,6 +228,40 @@ test("e2e: a credential and lists minted by scripts/lib/attest.mjs verify throug
     assert.equal(response.status, 200);
     return response.text();
   };
+
+  // Credentials signed by the real issuer code must bind their exact tier,
+  // including the distinction between the complement and the combined run.
+  for (const [tier, label] of [["core", "Core"], ["adversarial", "Adversarial only"], ["all", "Core + Adversarial"]]) {
+    for (const scope of ["full", "subset"]) {
+      const subset = scope === "subset";
+      const doc = signedSample(undefined, { tier, scope, categories: subset ? ["signed-proof"] : undefined, packageVersion: "1.29.0" });
+      const url = `${CREDENTIALS_BASE}/${doc.id.slice(-32)}.json`;
+      const expected = `L1 ${label}${subset ? " subset (signed-proof)" : ""}`;
+      const display = async (credential, claim = expected) => {
+        const entry = { status: "verified", claim, credentialUrl: url };
+        const result = await badge({ ...cleanMap, [url]: credential }, "json", { allowlist: { "parity-impl": entry } });
+        return JSON.parse(result).message;
+      };
+      assert.equal(await display(doc), `✓ L1 ${label}${subset ? " subset" : ""} verified`);
+      assert.equal(await display(doc, "L1 full"), "unverified");
+      // Even a valid signature over mis-stated coverage must fail closed.
+      for (const mutate of [
+        (s) => { s.suite.vectorCount += 1; },
+        (s) => { s.suite.coreVectorSetHash = "sha256:" + "0".repeat(64); },
+        (s) => { s.id = "https://example.com/other-subject"; },
+        (s) => { s.level = [s.level]; },
+        (s) => { s.id = [s.id]; },
+        (s) => { s.implementation.digest.gitCommit = [s.implementation.digest.gitCommit]; },
+        (s) => { s.implementation.digest.gitCommit = "a".repeat(40); },
+        (s) => { delete s.tier; },
+      ]) {
+        const altered = structuredClone(doc);
+        delete altered.proof;
+        mutate(altered.credentialSubject);
+        assert.equal(await display(signCredential(altered, issuer.seed, ISSUER_VM)), "unverified");
+      }
+    }
+  }
 
   // Verified, with the honest subset label - through the worker's full pipeline.
   const svg = await badge(cleanMap);

@@ -10,6 +10,8 @@
  */
 import { DESCRIPTION, ORIGIN, TITLE } from "./constants.mjs";
 import { esc, pageShell } from "./html.mjs";
+import { guideHeader, explorer, adapter } from "./guide.mjs";
+import { quickstart } from "./quickstart.mjs";
 import { sectionsConformance } from "./program.mjs";
 import { sectionsRails, sectionsStandards } from "./rails.mjs";
 import { sectionsUseCases } from "./use-cases.mjs";
@@ -52,12 +54,14 @@ function contentPage({ title, description, path, hero, sections, modules, still 
   });
 }
 
-/** The overview: the two-line hook, how it works, the path, define-once + THE RAILS panel, explore (stats strip + six cards). */
-export function renderLandingHtml({ rendered, interopSorted }) {
+/** The overview starts with a signature check and the Core quickstart. */
+export function renderLandingHtml({ rendered, interopSorted, verdicts }) {
   return pageShell({
     title: TITLE,
     headExtra: metaHead({ title: TITLE, description: DESCRIPTION, path: "/" }),
-    body: sectionsHome({ rendered, interopSorted }),
+    body: sectionsHome({ rendered, interopSorted, verdicts }),
+    modules: ["signature.js"],
+    still: true,
     current: "/",
   });
 }
@@ -77,18 +81,16 @@ export function renderBuildersHtml({ rendered, interopSorted, probes, verdicts }
   });
 }
 
-/** The program, badge first: suite pin, the badge preview, what a verified claim gives you, the pipeline, levels, implementations. */
+/** Run the DIF suite first, then explain registration and evidence. */
 export function renderConformanceHtml({ rendered, verdicts }) {
   return contentPage({
     title: `Conformance · ${TITLE}`,
-    description: "The KYA-OS conformance program: measured claims, independent re-runs, and the pinned vector suite.",
+    description: "Run the Core suite, search test vectors, connect your verifier and submit a reproducible claim.",
     path: "/conformance/",
-    hero: pageHero({
-      title: "CONFORMANCE",
-      lede: "What you get: a signed, revocable credential for exactly what the program observed, a badge that re-verifies against that credential every time it renders, and a listing that climbs the ladder in public. Measured, not asserted: the program attests exactly the bytes it re-runs against the published vector suite at your pinned commit.",
-    }),
-    sections: [sectionsConformance(rendered, verdicts)],
-    modules: ["badge-preview.js"],
+    hero: guideHeader(),
+    sections: [quickstart(), explorer(), adapter(), sectionsConformance(rendered, verdicts)],
+    modules: ["badge-preview.js", "explorer.js"],
+    still: true,
   });
 }
 

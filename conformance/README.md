@@ -5,6 +5,10 @@ The program attests exactly the bytes it re-runs: your claim pins your git commi
 Nothing here hands out titles and nothing here is gatekept - the suite is public, the claim format is public, and every step happens in public issues and pull requests.
 What you get is an attestation of an observed re-run, no more and no less.
 
+## Trying the suite first
+
+Start with the [Core quickstart](https://builders.kya-os.org/conformance/#quickstart) to see the reference implementation run. The [DIF harness](https://github.com/decentralized-identity/kya-os-mcp/blob/main/CONFORMANCE.md) supports Core, the additional Adversarial cases and the combined run. For a registry submission, use this repository’s [starter](./starter/) with your own implementation. Its claim includes the exact suite version, hash and code commit tested.
+
 ## What conformance means
 
 The requirements live in [CONFORMANCE.md](https://github.com/decentralized-identity/kya-os-mcp/blob/main/CONFORMANCE.md) on the spec repo, split into three levels:
@@ -13,26 +17,27 @@ The requirements live in [CONFORMANCE.md](https://github.com/decentralized-ident
 - **L2 - full session**: handshake, nonce and skew rules, detached proofs over request/response hashes.
 - **L3 - full delegation**: delegation chains, attenuation invariants, revocation.
 
-The measurement instrument is the published vector suite: suite `1.13.0`, 208 vectors across nine categories, pinned by vector-set hash
+The [DIF release manifest](https://github.com/decentralized-identity/kya-os-mcp/blob/2aa9ea5974afd85b515e6593490ccaab7d56173f/conformance/SUITE-MANIFEST.json) pins suite `1.18.0`, 667 vectors across twelve categories. The [starter](./starter/) verifies the release commit, downloaded files and two hashes.
 
-```text
-sha256:e43d1dda1b429c4d08f5f376d6a0ee3952fed53af855978d6dd278145f571633
-```
+| Tier | Required cases for full scope | Hash recorded as `suite.vectorSetHash` |
+| --- | ---: | --- |
+| `core` | 86 | `sha256:a3e8668c53c4f1e2b14f5f08f5daa843b2a56e75ee8a6b23be6a9f8698dd9bf5` |
+| `adversarial` | 581 | Full hash, with the excluded Core hash recorded as `suite.coreVectorSetHash` |
+| `all` | 667 | `sha256:2203c5d0cf559bde05084d8eefbcd7cc82ff0f8df09435318e2161084b7c2463` |
 
-The hash recipe and the per-release pin live in [`starter/scripts/fetch-suite.mjs`](./starter/scripts/fetch-suite.mjs), which verifies the fetched bytes against it and fails loudly on drift.
-The signed per-release suite manifest (the durable home for that pin) is published with each Phase A release; until then the pin above, committed in this repo and in the starter, is the source of truth.
+The Adversarial tier contains the additional cases only. The full hardening target requires `all` with full scope. A subset includes every case in its named categories within the selected tier. Protocol levels remain independent of test coverage.
 
 ## The claim flow
 
 1. **Run the suite.**
-   Wire your implementation to the 208 vectors and produce a `report.json`.
+   Run the starter categories your implementation covers and produce a `report.json`. Name the categories for a subset claim.
    The [starter](./starter/) automates fetch, hash-verify, run, and report through either door: the TypeScript adapter, or bring-your-own-harness in any language.
 2. **Submit the claim.**
    `npm run claim` merges your report, package metadata, git commit, and the verified suite pin into a `claim.json`.
    Open a [conformance submission issue](https://github.com/kya-os/kya-os-usergroup/issues/new?template=conformance_submission.yml) on this repository - the registry your claim ends up in - and attach it.
    Claims already in flight on the spec repo (such as [kya-os-mcp#149](https://github.com/decentralized-identity/kya-os-mcp/issues/149)) remain valid: the program reads both, new submissions come here.
 3. **Independent re-run.**
-   The program re-runs your suite at the pinned commit and attests what it observes - not what the claim says.
+   A reviewer reproduces the run at the exact commit and checks the report against the selected tier. See [Review a submission](#review-a-submission).
 4. **Credential + badge.**
    A verified claim gets a signed W3C VC 2.0 credential at a canonical URL (`https://builders.kya-os.org/credentials/<id>.json`); your registry entry's `conformance.attestationUrl` points at it, the site build cryptographically re-verifies it on every deploy, and only then renders the claim green.
    The issuance mechanics and key custody live in [Issuance and custody (v1.5)](#issuance-and-custody-v15) below.
@@ -43,6 +48,24 @@ Honesty rules, enforced by the registry validator and the site build:
 - A subset run is always labeled a subset with its categories; it never renders as a bare level.
 - `verified` renders only with the credential link.
 - Everything else renders as what it is: `in-verification` amber, `self-reported` grey.
+
+## Review a submission
+
+Download the submitted `claim.json`. Review the posted instructions, dependencies and adapter. Reproduce them in an isolated checkout at the claimed commit without signing credentials or privileged tokens. Verify how the adapter obtains its decisions and required report fields. From a trusted checkout of this registry, compare the independently generated report against the claim and the proposed `in-verification` entry.
+
+```sh
+node scripts/check-submission.mjs --slug example-implementation \
+  --claim /path/to/submitted/claim.json --rerun /path/to/independent/report.json \
+  --commit "$(git -C /path/to/independent rev-parse HEAD)"
+```
+
+The checker reads local JSON and runs no submitted code. It checks the commit, identity, tier, level, hashes, categories and actual results against the reviewed catalog. A match alone cannot prove who produced the report. Publish the rerun commands and verdict on the submission issue. For a successful review, choose the exact combined scope in the protected issuance workflow, for example `core/subset` or `all/full`. Enter categories only for subsets.
+
+Tiered claims use `kya-os-conformance-claim@v2` and [attestation v2](../registry/credentials/schema/attestation-v2.json). The v2 credential ID binds the tested commit, tier and digest or digest pair. Repeating the same claim at the same commit yields the same ID. Testing a new commit allows re-attestation within the same tier and suite. The suite count describes the selected inventory. A subset attests only its named categories.
+
+### Pre-tier submissions
+
+Keep earlier claims, issues and [v1 credentials](../registry/credentials/schema/attestation-v1.json) at the versions they recorded. They carry no tier. Use the original starter and pinned reviewer process for those submissions. The workflow retains `full` and `subset` for pending suite 1.13.0 claims (208 cases). The tiered checker covers v2 only. Never add a tier retroactively. To move an earlier credential to the new suite, follow the re-attestation instructions below.
 
 ## Issuance and custody (v1.5)
 
@@ -56,7 +79,7 @@ After the one-time setup below, the private keys never touch a laptop again.
 Approving the workflow run is the human act of issuance.
 Running [`issue-credential.yml`](../.github/workflows/issue-credential.yml) blocks until the environment's required reviewer(s) approve it; the locked script then validates every input against the registry entry, signs the credential and both status lists, re-verifies everything (including a full site build, which is itself a cryptographic verifier), and opens a PR.
 That PR is the auditable issuance record; merging deploys.
-The script refuses to sign on any mismatch: unprovisioned keys, a private key whose public half is not committed, an entry that is not `in-verification`, or a claim that differs from the entry in level, scope, or categories.
+The script refuses to sign on any mismatch: unprovisioned keys, a private key whose public half is not committed, an entry that is not `in-verification`, or a claim that differs from the entry in level, tier, scope or categories.
 [`revoke-credential.yml`](../.github/workflows/revoke-credential.yml) runs the same gate for revocation (terminal), suspension (renders "under appeal"), and unsuspension.
 
 A verified claim advances by re-attestation, not by editing the credential.
@@ -130,10 +153,10 @@ The design does not pretend otherwise; it bounds the blast radius instead:
 ```bash
 git clone --depth 1 https://github.com/kya-os/kya-os-usergroup
 cp -r kya-os-usergroup/conformance/starter my-kya-conformance
-cd my-kya-conformance && npm install && npm run fetch-suite
+cd my-kya-conformance && npm ci && npm run fetch-suite
 ```
 
-Then follow [starter/README.md](./starter/README.md) - the budget from existing implementation to submission-ready `claim.json` is under an hour.
+Follow the [starter guide](./starter/README.md) to connect your code, run a tier and prepare a claim.
 
 ## About the nested workflow
 

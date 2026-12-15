@@ -72,6 +72,7 @@ function finish(verdict, checks, credential) {
           subject: credential.credentialSubject?.id,
           implementation: credential.credentialSubject?.implementation,
           level: credential.credentialSubject?.level,
+          tier: credential.credentialSubject?.tier,
           scope: credential.credentialSubject?.scope,
           categories: credential.credentialSubject?.categories,
           suite: credential.credentialSubject?.suite,
