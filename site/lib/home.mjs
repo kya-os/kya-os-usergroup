@@ -1,10 +1,12 @@
-import { CONSENT_GUIDE_URL, CONTEXT7_EXAMPLE_URL, DOCS_QUICKSTART_URL, MIGRATE_README_URL } from "./constants.mjs";
+import { readFileSync } from "node:fs";
+import { reportFile, validateReleaseCoverage } from "../../scripts/release-coverage.mjs";
+import { CONSENT_GUIDE_URL, CONTEXT7_EXAMPLE_URL, DOCS_QUICKSTART_URL, MCP_REPO_URL, MIGRATE_README_URL } from "./constants.mjs";
 import { externalIcon } from "./html.mjs";
 import { codeBlock } from "./highlight.mjs";
 import { authorityDemo } from "./home-sections.mjs";
 import { quickstart } from "./quickstart.mjs";
 import { MIGRATE_AFTER, MIGRATE_BEFORE } from "./snippets.mjs";
-import { catalog } from "./suite.mjs";
+import { catalog, source } from "./suite.mjs";
 
 const arrow = `<svg class="action-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h11M8.5 3l5 5-5 5"/></svg>`;
 
@@ -13,7 +15,7 @@ function hero() {
     <div>
       <div class="eyebrow">KYA-OS Builders</div>
       <h1>Verify an agent’s<br />authority<span>.</span></h1>
-      <p>Build a verifier that checks who granted access, what permissions were delegated, and whether that access has been revoked.</p>
+      <p>KYA-OS makes AI agent accountability cryptographically verifiable, from identity and delegated authority to signed tool calls and tamper-evident audit trails.</p>
       <div class="actions">
         <a class="primary" href="#quickstart">Run ${catalog.coreVectorCount} Core tests ${arrow}</a>
         <a href="/conformance/#adapter">Test your own verifier ${arrow}</a>
@@ -21,6 +23,16 @@ function hero() {
     </div>
     ${authorityDemo()}
   </header>`;
+}
+
+export function releaseEvidence() {
+  const report = validateReleaseCoverage(JSON.parse(readFileSync(reportFile, "utf8")));
+  const coverageUrl = `${MCP_REPO_URL}/pull/${report.pull}#issuecomment-${report.comment}`;
+  return `<ul class="evidence" aria-label="Release evidence">
+    <li><a href="/conformance/?tier=all#vectors"><span><strong>${catalog.vectorCount}</strong> conformance tests</span> ${arrow}</a></li>
+    <li><a href="${coverageUrl}" title="@kya-os/mcp ${catalog.release} coverage report"><span><strong>${report.lines.toFixed(2)}%</strong> line coverage <small>@kya-os/mcp ${catalog.release}</small></span> ${externalIcon}</a></li>
+    <li><a href="${source}/conformance/verify.py"><span>Independent <strong>Python</strong> verifier</span> ${externalIcon}</a></li>
+  </ul>`;
 }
 
 function integrate() {
@@ -45,6 +57,7 @@ export function sectionsHome({ rendered, interopSorted, verdicts }) {
   const inVerification = rendered.filter((entry) => entry.conformance?.status === "in-verification").length;
   const verified = rendered.filter((entry) => verdicts.get(entry.slug)?.state === "verified").length;
   return `${hero()}
+  ${releaseEvidence()}
   ${quickstart(true)}
   <section class="more">
     <h2>Keep building</h2>

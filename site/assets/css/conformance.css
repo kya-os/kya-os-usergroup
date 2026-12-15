@@ -1,0 +1,76 @@
+/* Conformance explorer, claims and implementation results. */
+.guide p{max-width:740px;text-wrap:balance}
+.guide+.quick{margin-top:40px}
+.guide h1{font-size:clamp(34px,5vw,62px)}
+/* Explorer */
+.filters{display:flex;gap:12px;align-items:center}
+.filters input,.filters select,.starter-select select{border:1px solid var(--line-mid);background:var(--canvas);font:15px var(--font-sans);color:var(--ink);border-radius:6px;min-width:0;padding:12px}
+.filters input{flex:1}
+.filters :is(input,select,button){height:46px}
+.explorer button{padding:12px 16px;font-size:14px}
+.explorer :is(input,select,button):hover{border-color:var(--ink-dim)}
+.match-info{color:var(--ink-dim);margin-top:22px}
+#results{list-style:none;margin:10px 0 18px}
+#results a{padding:16px 0;border-block-start:1px solid var(--line-quiet);background-image:none;color:var(--ink-dim);overflow-wrap:anywhere}
+#results a:hover code,.fold>summary:hover{color:var(--signal)}
+#results code{display:block;margin-bottom:5px;font-size:14px;color:var(--ink-bright)}
+.decision{color:var(--ink);font-size:13px;flex:none;text-align:right}
+.decision small{display:block;color:var(--ink-dim);margin-top:4px}
+#show-more{width:100%}
+
+.path{max-width:850px}
+.path li{color:var(--ink-dim);overflow-wrap:anywhere;grid-template-columns:28px minmax(0,1fr)}
+.path a{white-space:normal;font:inherit}
+.starter-select{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:15px 0}
+.starter-select .select-wrap{display:none}
+.starter-run{display:flex;align-items:center;flex:1 1 360px;gap:8px;min-width:0;padding:8px 14px;justify-content:space-between;background:var(--panel);border:1px solid var(--line-mid);border-radius:6px;min-height:46px}
+.starter-run pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@supports selector(:has(*)){
+  .starter-select .select-wrap{display:block}
+  .starter-run{display:none}
+  .starter-select:has([value="core"]:checked) #run-starter-core,
+  .starter-select:has([value="adversarial"]:checked) #run-starter-adversarial,
+  .starter-select:has([value="all"]:checked) #run-starter-all{display:flex}
+}
+#levels{margin-top:24px}
+#the-badge{margin-top:24px}
+.impl .ibadge-img{vertical-align:middle}
+.itable{border-radius:9px}
+.impl .ilinks{white-space:normal}
+.impl .ilinks a{white-space:nowrap;display:inline-block;margin-block:3px}
+.iclaim summary{cursor:pointer;line-height:1.65}
+.iclaim summary:hover{color:var(--signal)}
+.iclaim ul{padding:10px 0;list-style:none;line-height:1.85;color:var(--ink-dim)}
+@media (min-width:851px) and (max-width:1100px){
+  .impl th,.impl td{padding:16px 10px}
+  .impl .iname{white-space:normal}
+  .impl .ibadge-img{max-width:230px;height:auto}
+}
+@media (max-width:850px){
+  .impl,.impl tbody,.impl tfoot,.impl td{display:block;min-width:0}
+  .impl tr{display:grid;gap:9px;border-bottom:1px solid var(--line-quiet);padding:18px}
+  .impl td,.impl tfoot td{padding:0;border:none;white-space:normal;overflow-wrap:anywhere}
+  .impl .iname{font-size:17px;font-weight:600}
+  .impl .isuite::before{content:"Suite "}
+  .impl thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .impl .ibadge-img{max-width:100%;height:auto}
+  .filters{flex-wrap:wrap;gap:8px}
+  .filters input{flex:1 1 100%}
+  .filters .select-wrap{flex:1}
+  .filters .select-wrap:last-of-type{flex:1.4}
+}
+@media (max-width:550px){
+  #results a{flex-direction:column;align-items:stretch;gap:8px}
+  .decision{display:flex;align-items:baseline;gap:10px;text-align:start}
+  .decision small{margin:0;font-size:inherit}
+  .guide~.quick h2{font-size:clamp(21px,6vw,25px)}
+  .guide h1{font-size:clamp(34px,10.5vw,47px)}
+  .filters select{padding:11px 12px;font-size:14px}
+  .filters .select-wrap:last-of-type{flex:1 1 65%}
+  .filters .select-wrap:first-of-type{flex:1 1 100%}
+  .filters button{padding:10px 8px;font-size:13px}
+  .match-info span+span{display:none}
+  #results code,.one-line{font-size:12px}
+  .decision{font-size:12px}
+  #results a{font-size:14px}
+}

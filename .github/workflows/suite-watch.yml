@@ -8,7 +8,8 @@ name: Suite watch
 # human closes by walking the verify -> attest -> pin path. A stale STARTER
 # pin also fails the job — that staleness is this repo's own to fix, and it
 # should be loud (same philosophy as the probe: never invent freshness).
-# An unreachable upstream is a warning, not a failure.
+# The separate coverage check compares the pinned release with the MCP
+# report. Temporary upstream outages produce warnings in both checks.
 on:
   schedule:
     - cron: "37 5 * * *"
@@ -73,3 +74,8 @@ jobs:
           fi
           # A stale starter pin is this repo's own debt: keep the run red.
           exit "$CODE"
+      - name: Check the pinned MCP line coverage against the release report
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-coverage.mjs

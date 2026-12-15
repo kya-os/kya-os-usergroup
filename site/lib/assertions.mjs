@@ -57,7 +57,7 @@ const PAGE_FILES = [
 const FONT_FILES = ["fonts/space-grotesk-latin-wght.woff2", "fonts/jetbrains-mono-latin-wght.woff2"];
 const FONT_LICENSES = ["fonts/space-grotesk-OFL.txt", "fonts/jetbrains-mono-OFL.txt"];
 const MARK_FILES = ["img/kya-mark-white.svg", "img/kya-mark-black.svg"];
-const CSS_FILES = ["tokens.css", "hub.css", "onboarding.css", "entry.css"];
+const CSS_FILES = ["tokens.css", "hub.css", "onboarding.css", "home.css", "conformance.css", "entry.css"];
 
 /**
  * The script and style contract, per page: exactly ONE inline script (the
@@ -122,10 +122,15 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   }
   const sharedBytes = Buffer.byteLength(sheets["hub.css"]) + Buffer.byteLength(sheets["tokens.css"]);
   assertBuild(sharedBytes <= 48 * 1024, `shared CSS exceeds 48KB (${sharedBytes} bytes)`);
-  assertBuild(Buffer.byteLength(sheets["onboarding.css"]) <= 14 * 1024, "onboarding CSS exceeds 14KB");
+  for (const route of ["home", "conformance"]) {
+    const bytes = Buffer.byteLength(sheets["onboarding.css"] + sheets[`${route}.css`]);
+    assertBuild(bytes <= 14 * 1024, `${route} onboarding CSS exceeds 14KB`);
+  }
   assertBuild(Buffer.byteLength(sheets["entry.css"]) <= 8 * 1024, "entry CSS exceeds 8KB");
   for (const [file, html] of Object.entries(pages)) {
     assertBuild(html.includes('href="/entry.css"') === (file === "builders/index.html"), `${file}: incorrect entry styles`);
+    assertBuild(html.includes('href="/home.css"') === (file === "index.html"), `${file}: incorrect home styles`);
+    assertBuild(html.includes('href="/conformance.css"') === (file === "conformance/index.html"), `${file}: incorrect conformance styles`);
     const onboarding = file === "index.html" || file === "conformance/index.html";
     assertBuild(html.includes('href="/onboarding.css"') === onboarding, `${file}: incorrect onboarding styles`);
   }

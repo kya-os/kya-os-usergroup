@@ -46,6 +46,7 @@ export function adapter() {
     <p class="intro">Your code should resolve the valid Ed25519 key and reject the malformed key and the wrong DID method. Compare your results with the reference run.</p>
     <details class="fold">
       <summary>Test the four authority examples</summary>
+      <p>Can an agent with read access grant admin rights? Build a verifier that follows the delegation chain and rejects that grant, even when the signature is valid.</p>
       <p>Connect your verifier to the <a href="${STARTER_URL}">registry starter</a>. Implement <code>verifyDelegationChain</code> and <code>verifyStatusList</code> in <code>src/adapter.ts</code>, then run <code>npm run conformance -- --tier core</code>.</p>
       <p>In the <a href="/conformance/?tier=core&amp;category=delegation-chain#vectors">delegation tests</a>, accept the narrower read grant. Reject the admin grant and the tampered signature. In the <a href="/conformance/?tier=core&amp;q=revoked-credential#vectors">revocation test</a>, reject the grant even though its signature is valid.</p>
     </details>

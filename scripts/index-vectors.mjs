@@ -1,14 +1,16 @@
 // Regenerate the public catalog from committed DIF data, even in a dirty checkout.
 // Usage: node scripts/index-vectors.mjs /path/to/kya-os-mcp
+// Needs GitHub access for the release coverage report. Site builds stay offline.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { PIN } from "../conformance/starter/scripts/pin.mjs";
+import { HARNESS, PIN } from "../conformance/starter/scripts/pin.mjs";
 import { assertEveryPythonModulePinned } from "../conformance/starter/scripts/verify-suite.mjs";
 import { AUTHORITY_SCENARIOS } from "../site/lib/constants.mjs";
 import { verifyAuthority } from "../site/lib/authority.mjs";
 import { canonicalize } from "./lib/jcs.mjs";
+import { releaseCoverage, reportFile } from "./release-coverage.mjs";
 
 const repo = process.argv[2];
 assert(repo, "Usage: node scripts/index-vectors.mjs /path/to/kya-os-mcp");
@@ -25,6 +27,7 @@ const hashPairs = (pairs) => `sha256:${digest(canonicalize(pairs))}`;
 const upstream = git("ls-tree", "--name-only", "-z", `${commit}:conformance`).toString().split("\0");
 assertEveryPythonModulePinned(upstream);
 assertEveryPythonModulePinned();
+assert.equal(digest(read("conformance/verify.py")), HARNESS["verify.py"], "Python verifier differs from the starter");
 
 const manifest = JSON.parse(read("conformance/SUITE-MANIFEST.json"));
 const core = JSON.parse(read("conformance/core-tier.json"));
@@ -146,6 +149,8 @@ const index = {
   release, commit, suiteVersion, vectorSetHash, coreVectorSetHash,
   coreVectorCount, adversarialVectorCount, vectorCount, referenceInclusiveCount: referenceIds.size, vectors, samples,
 };
+const coverage = await releaseCoverage();
+writeFileSync(reportFile, JSON.stringify(coverage, null, 2) + "\n");
 writeFileSync(new URL("../site/assets/authority.json", import.meta.url), JSON.stringify(examples, null, 2) + "\n");
 writeFileSync(new URL("../site/assets/vectors.json", import.meta.url), JSON.stringify(index) + "\n");
 console.log(`Indexed suite ${suiteVersion} from ${release}: ${coreVectorCount} Core + ${adversarialVectorCount} Adversarial = ${vectorCount}.`);

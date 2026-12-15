@@ -147,7 +147,8 @@ export function pageShell({ title, headExtra = "", body, current = null, modules
 ${headExtra}<link rel="stylesheet" href="/tokens.css" />
 <link rel="stylesheet" href="/hub.css" />
 ${current === "/builders/" ? '<link rel="stylesheet" href="/entry.css" />' : ""}
-${current === "/" || current === "/conformance/" ? '<link rel="stylesheet" href="/onboarding.css" />' : ""}
+${current === "/" || current === "/conformance/" ? `<link rel="stylesheet" href="/onboarding.css" />
+<link rel="stylesheet" href="/${current === "/" ? "home" : "conformance"}.css" />` : ""}
 <script>${THEME_SCRIPT}</script>
 <script type="module" src="/ui/page-fx.js"></script>
 <script type="module" src="/ui/copy-prompt.js"></script>
