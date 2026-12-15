@@ -24,7 +24,7 @@ h2{font-size:clamp(25px,2.4vw,34px);line-height:1.22;margin:0;letter-spacing:-.0
 .demo,.terminal{background:color-mix(in srgb,var(--canvas),var(--ink-bright) 2%);border:1px solid var(--line-quiet);border-radius:13px;overflow:hidden}
 .demo{--trace:var(--ink-dim)}
 .demo[data-valid="true"]{--trace:var(--signal)}
-.demo[data-valid="false"]{--trace:var(--amber)}
+.demo[data-valid="false"]{--trace:var(--signature-invalid)}
 .demo-top,.reading,.term-bar,.expect,.section-head,.match-info,#results a,.fold>summary,a.fold{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .demo-top{justify-content:flex-end;padding:14px 20px;min-height:66px}
 .switch{border:1px solid var(--line-quiet);padding:3px;display:flex;border-radius:7px;background:var(--canvas)}
