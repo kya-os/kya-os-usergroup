@@ -1,5 +1,5 @@
 /* Homepage hero, authority examples and MCP integration. */
-.welcome{display:grid;grid-template-columns:1fr .98fr;align-items:center;gap:5%}
+.welcome{display:grid;grid-template-columns:1.04fr minmax(366px,.96fr);align-items:center;gap:5%}
 .welcome p{text-wrap:balance}
 .actions a{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0;background-image:none}
 .actions .primary{border-radius:8px;padding:0 18px;gap:16px;background:var(--accent);color:var(--on-accent);transition:background-color .15s ease}

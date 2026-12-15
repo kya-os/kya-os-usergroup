@@ -15,7 +15,7 @@ function hero() {
     <div>
       <div class="eyebrow">KYA-OS Builders</div>
       <h1>Verify an agent’s<br />authority<span>.</span></h1>
-      <p>KYA-OS makes AI agent accountability cryptographically verifiable, from identity and delegated authority to signed tool calls and tamper-evident audit trails.</p>
+      <p>KYA-OS provides cryptographic accountability throughout an AI agent’s lifecycle. Verify identity and delegated authority, then keep a tamper&#8209;evident audit trail of every signed tool call.</p>
       <div class="actions">
         <a class="primary" href="#quickstart">Run ${catalog.coreVectorCount} Core tests ${arrow}</a>
         <a href="/conformance/#adapter">Test your own verifier ${arrow}</a>

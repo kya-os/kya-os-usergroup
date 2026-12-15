@@ -10,7 +10,7 @@ h2{font-size:clamp(25px,2.4vw,34px);line-height:1.22;margin:0;letter-spacing:-.0
 .eyebrow,.version,.qty,.term-bar,.expect,.match-info,.decision,.one-line{font:12px/1.5 var(--font-mono)}
 .eyebrow{display:flex;align-items:center;gap:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--signal);margin-bottom:22px}
 .eyebrow::before{content:"";height:1px;width:26px;background:currentColor}
-.welcome p,.guide p{text-wrap:pretty;color:var(--ink-dim);font-size:18px;line-height:1.65;max-width:480px}
+.welcome p,.guide p{text-wrap:pretty;color:var(--ink-dim);font-size:18px;line-height:1.65}
 .actions,.after-run{display:flex;gap:16px 28px;align-items:center;flex-wrap:wrap;margin-top:29px;font-size:15px;font-weight:550}
 .after-run{margin-top:22px;font-size:14px}
 
