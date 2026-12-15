@@ -59,9 +59,16 @@ export const SUITE = {
   categories: 12,
 };
 
+export const AUTHORITY_SCENARIOS = [
+  ["Read access", "delegation-chain/valid-two-hop-attenuated"],
+  ["Admin access", "delegation-chain/scope-widening"],
+  ["Revoked", "status-list/revoked-credential"],
+  ["Tampered", "delegation-chain/tampered-signature"],
+];
+
 export const TITLE = "KYA-OS Builders";
 export const DESCRIPTION =
-  "Check a signed proof, run the KYA-OS Core tests and explore the implementations building on the protocol.";
+  "Verify an agent’s authority. Try four examples of delegated access, run the KYA-OS Core tests and test your own verifier.";
 
 // Minimal listing template for the GitHub editor and the no-JS fallback.
 // Optional dependencies, contact and repository require explicit input.

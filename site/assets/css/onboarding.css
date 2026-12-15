@@ -7,10 +7,10 @@ h1{font-size:clamp(44px,5.4vw,70px);line-height:1.04;margin-bottom:21px}
 h1 span{color:var(--signal)}
 h2{font-size:clamp(25px,2.4vw,34px);line-height:1.22;margin:0;letter-spacing:-.04em}
 .welcome{display:grid;grid-template-columns:1fr .98fr;align-items:center;gap:5%}
-.eyebrow,.version,.demo-top,.reading code,.qty,.term-bar,.expect,.match-info,.decision,.one-line{font:12px/1.5 var(--font-mono)}
+.eyebrow,.version,.qty,.term-bar,.expect,.match-info,.decision,.one-line{font:12px/1.5 var(--font-mono)}
 .eyebrow{display:flex;align-items:center;gap:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--signal);margin-bottom:22px}
 .eyebrow::before{content:"";height:1px;width:26px;background:currentColor}
-.welcome p,.guide p{color:var(--ink-dim);font-size:18px;line-height:1.65;max-width:480px}
+.welcome p,.guide p{text-wrap:pretty;color:var(--ink-dim);font-size:18px;line-height:1.65;max-width:480px}
 .guide p{max-width:740px;text-wrap:balance}
 .guide+.quick{margin-top:40px}
 .actions,.after-run{display:flex;gap:16px 28px;align-items:center;flex-wrap:wrap;margin-top:29px;font-size:15px;font-weight:550}
@@ -22,28 +22,38 @@ h2{font-size:clamp(25px,2.4vw,34px);line-height:1.22;margin:0;letter-spacing:-.0
 .actions a:not(.primary):hover{color:var(--ink-bright)}
 .guide h1{font-size:clamp(34px,5vw,62px)}
 
-/* The same proof with one altered signature byte. */
+/* Pinned Core scenarios. Color tracks the access decision, not just the signature. */
 .demo,.terminal{background:color-mix(in srgb,var(--canvas),var(--ink-bright) 2%);border:1px solid var(--line-quiet);border-radius:13px;overflow:hidden}
-.demo{--trace:var(--ink-dim)}
+.demo{--trace:var(--ink-dim);container-type:inline-size}
 .demo[data-valid="true"]{--trace:var(--signal)}
 .demo[data-valid="false"]{--trace:var(--signature-invalid)}
-.demo-top,.reading,.term-bar,.expect,.section-head,.match-info,#results a,.fold>summary,a.fold{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.demo-top{justify-content:flex-end;padding:14px 20px;min-height:66px}
-.switch{border:1px solid var(--line-quiet);padding:3px;display:flex;border-radius:7px;background:var(--canvas)}
+.reading>div,.term-bar,.expect,.section-head,.match-info,#results a,.fold>summary,a.fold{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.demo-top{padding:14px 20px;min-height:68px;color:var(--ink-dim)}
+.demo-top:has(.switch:not([hidden]))>span{display:none}
+.switch{border:1px solid var(--line-quiet);padding:3px;display:grid;grid-template-columns:repeat(4,1fr);border-radius:8px;background:var(--canvas)}
 .demo button,.terminal button,.explorer button{color:var(--ink-dim);font:500 13px var(--font-sans);padding:6px 12px;border:0;background:none;cursor:pointer;border-radius:4px}
-.switch button{font-weight:600}
-.switch button[aria-pressed="true"]{background:var(--trace);color:var(--canvas)}
+.switch button{font-weight:550;padding:7px 2px;white-space:nowrap}
+@container (max-width:405px){
+  .demo-top{min-height:104px}
+  .switch{grid-template-columns:1fr 1fr}
+  .switch button{min-height:36px}
+}
+.switch button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.demo[data-valid="false"] button[aria-pressed="true"]{background:var(--trace);color:var(--canvas)}
 main button:hover{color:var(--ink-bright)}
 .plot{background:radial-gradient(ellipse at center,color-mix(in srgb,var(--trace) 8%,transparent),transparent 69%),radial-gradient(circle,var(--line-mid) .8px,transparent 1px) center/14px 14px;border-block:1px solid var(--line)}
 .trace{width:100%;display:block;color:var(--trace)}
 .reading{padding:17px 22px}
-.reading strong{display:block;font-size:16px;font-weight:550;color:var(--ink-bright)}
+.reading strong{font-size:16px;font-weight:550;color:var(--ink-bright)}
+.reading>div>span{margin-right:auto;font:12px var(--font-mono);color:var(--ink-dim)}
+.reading small{display:block;font-size:14px;line-height:1.5;color:var(--ink);margin-top:6px;min-height:3em;text-wrap:balance}
 .demo[data-valid] strong{color:var(--trace)}
-.demo[data-valid="false"] .trace g{transform-origin:center;transform:scaleY(-1)}
+.trace g{transform-origin:center}
+.demo[data-outcome="scope"] .trace g{transform:scaleX(-1)}
+.demo[data-outcome="revoked"] .trace g{transform:scale(-1)}
+.demo[data-outcome="signature"] .trace g{transform:scaleY(-1)}
 .demo[data-valid] strong::before{content:"✓";margin-right:8px}
 .demo[data-valid="false"] strong::before{content:"×"}
-.reading code{color:var(--ink-dim);letter-spacing:.05em}
-.reading b{color:var(--trace)}
 .reading a,.section-head a{color:var(--ink-dim);font-size:14px;white-space:nowrap}
 
 /* Give short instructions a balanced last line without reflowing code samples. */
@@ -192,11 +202,12 @@ main button:hover{color:var(--ink-bright)}
   .decision small{margin:0;font-size:inherit}
   main{padding-top:102px}
   .welcome h1{font-size:clamp(35px,10.8vw,55px)}
-  .welcome p,.guide p{font-size:16px}
+  .welcome p,.guide p{text-wrap:pretty;font-size:16px}
   .welcome{gap:34px}
   .demo-top,.reading,.expect,.term-bar{padding:12px;gap:8px}
-  .switch button{padding:6px 9px}
-  .reading a,.reading code{font-size:11px}
+  .reading>div{gap:8px;flex-wrap:wrap}
+  .reading a,.reading>div>span{font-size:11px}
+  .reading strong{font-size:15px}
   .actions{gap:14px;font-size:14px;margin-top:22px}
   .actions .primary{padding:0 14px;gap:10px}
   main>section{margin-top:42px}
@@ -218,7 +229,19 @@ main button:hover{color:var(--ink-bright)}
   #results a{font-size:14px}
   .fold>summary,a.fold{font-size:16px}
 }
-@media (max-width:370px){
+@container (min-width:490px){
+  .reading small{min-height:0}
+}
+@container (max-width:310px){
+  .reading>div{gap:6px}
+  .reading a span{display:none}
+  .reading a{text-transform:capitalize}
+}
+@media (min-width:851px) and (max-width:960px){
+  .welcome .actions{gap:14px;font-size:14px}
+  .welcome .primary{gap:10px;padding-inline:14px}
+}
+@media (max-width:400px){
   .actions{flex-direction:column;align-items:stretch;gap:4px}
   .actions a{justify-content:center}
   .after-run{font-size:14px}

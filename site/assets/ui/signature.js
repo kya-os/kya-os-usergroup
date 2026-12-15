@@ -1,44 +1,47 @@
+import { verifyAuthority } from "./authority.js";
+
 document.querySelector('a[href="#quickstart"]').addEventListener("click", () => {
   document.querySelector('input[name="scope"][value="core"]').checked = true;
 });
 
-// Verify the signature bytes of two fixed Core fixtures. The protocol's
-// additional time, identity and request checks belong to the full harness.
 const demo = document.getElementById("signature");
 const controls = demo.querySelector(".switch");
 const samples = [...demo.querySelectorAll(".reading")];
+const explanations = {
+  allowed: "The signer can read and write. They granted read access only.",
+  scope: "The signer can read and write, but can’t grant admin access.",
+  revoked: "The issuer’s signed status list marks this grant as revoked.",
+  signature: "The signature doesn’t match the signed grant.",
+};
 
-function bytes(encoded) {
-  return Uint8Array.from(atob(encoded.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+async function measure(sample) {
+  const note = sample.querySelector("small");
+  try {
+    const result = await verifyAuthority(JSON.parse(sample.dataset.input));
+    sample.querySelector("strong").textContent = result === "allowed" ? "Allowed" : "Denied";
+    sample.querySelector("span").textContent = result === "signature" ? "Signature invalid" : "Signature valid";
+    note.textContent = explanations[result];
+    return result;
+  } catch {
+    // Keep the prediction separate from measured results. Missing gzip
+    // support, for instance, only affects the signed status list.
+    note.textContent = "Check unavailable in this browser. The result above is a prediction.";
+    return null;
+  }
 }
 
-async function verify(sample) {
-  const { jws, key } = sample.dataset;
-  const [header, payload, signature] = jws.split(".");
-  const publicKey = await crypto.subtle.importKey("raw", bytes(key), "Ed25519", false, ["verify"]);
-  const data = new TextEncoder().encode(header + "." + payload);
-  return crypto.subtle.verify("Ed25519", publicKey, bytes(signature), data);
-}
-
+const results = await Promise.all(samples.map(measure));
 function show(index) {
   samples.forEach((sample, i) => {
     sample.hidden = i !== index;
     controls.children[i].setAttribute("aria-pressed", String(i === index));
   });
-  demo.dataset.valid = String(samples[index].dataset.valid);
+  const result = results[index];
+  if (result) demo.dataset.valid = String(result === "allowed");
+  else delete demo.dataset.valid;
+  demo.dataset.outcome = result ?? "unavailable";
 }
 
-try {
-  const results = await Promise.all(samples.map(verify));
-  samples.forEach((sample, i) => {
-    sample.dataset.valid = String(results[i]);
-    sample.querySelector("strong").textContent = results[i] ? "Signature valid" : "Signature invalid";
-    controls.children[i].addEventListener("click", () => show(i));
-  });
-  controls.hidden = false;
-  show(0);
-} catch {
-  // Unsupported browser or insecure context. Keep a labeled prediction,
-  // never substitute the expected outcome for a measured result.
-  samples[0].querySelector("strong").textContent = "Ed25519 unavailable here";
-}
+samples.forEach((_, i) => controls.children[i].addEventListener("click", () => show(i)));
+show(0);
+controls.hidden = false;

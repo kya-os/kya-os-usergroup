@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
+import { AUTHORITY_SCENARIOS } from "./constants.mjs";
 import { esc, externalIcon } from "./html.mjs";
 import { catalog, vectorBase } from "./suite.mjs";
 
-// Decorative oscilloscope trace. Only the actual Web Crypto result can set
-// the verdict. The source and expected outcome are available without JS.
+// Decorative trace. Only the measured decision sets its color.
 function trace() {
   const strokes = Array.from({ length: 39 }, (_, i) => {
     const t = i / 38;
@@ -18,24 +19,27 @@ function trace() {
   </svg>`;
 }
 
-export function signatureDemo() {
-  const sample = ({ id, jws, publicKeyJwk }, i) => {
-    const vector = catalog.vectors.find((v) => v.id === id);
-    const sig = Buffer.from(jws.split(".")[2], "base64url").toString("hex");
-    return `<div class="reading" data-jws="${esc(jws)}" data-key="${esc(publicKeyJwk.x)}"${i ? " hidden" : ""}>
-      <div><strong>Expected to ${vector.expected === "pass" ? "verify" : "fail"}</strong>
-        <code>0x<b>${sig.slice(0, 2)}</b>${sig.slice(2, 10)}…${sig.slice(-6)}</code></div>
-      <a href="${vectorBase}${esc(vector.file)}#L${vector.line}">View vector ${externalIcon}</a>
+const inputs = JSON.parse(readFileSync(new URL("../assets/authority.json", import.meta.url)));
+
+export function authorityDemo() {
+  const buttons = AUTHORITY_SCENARIOS.map(([label], i) =>
+    `<button type="button" aria-pressed="${i === 0}">${label}</button>`);
+  const readings = AUTHORITY_SCENARIOS.map(([label, id], i) => {
+    const vector = catalog.vectors.find((v) => v.id === id && v.tier === "core");
+    if (!vector || !inputs[id]) throw new Error(`Missing Core demo case: ${id}`);
+    const prediction = vector.expected === "pass" ? "accept" : "reject";
+    return `<div class="reading" data-input="${esc(JSON.stringify(inputs[id]))}"${i ? " hidden" : ""}>
+      <div><strong>${label}</strong><span>Expected to ${prediction}</span>
+        <a href="${vectorBase}${esc(vector.file)}#L${vector.line}" aria-label="View vector for ${label}"><span>View </span>vector ${externalIcon}</a></div>
+      <small>Open the Core test to inspect the signed grant.</small>
     </div>`;
-  };
+  });
   return `<div class="demo" id="signature">
     <div class="demo-top">
-      <div class="switch" role="group" aria-label="Ed25519 signature sample" hidden>
-        <button type="button" aria-pressed="true">Original</button>
-        <button type="button" aria-pressed="false">Tampered</button>
-      </div>
+      <span>Core example</span>
+      <div class="switch" role="group" aria-label="Delegated access scenarios" hidden>${buttons.join("")}</div>
     </div>
     <div class="plot">${trace()}</div>
-    <div role="status" aria-atomic="true">${catalog.samples.map(sample).join("")}</div>
+    <div role="status" aria-atomic="true">${readings.join("")}</div>
   </div>`;
 }

@@ -30,7 +30,7 @@ function result({ id, description, expected, file, line, tier }) {
 }
 
 function enhance(vectors) {
-  // Lead with the pair from the overview, then preserve file order.
+  // Lead with the signed proof pair from the debugging guide.
   const examples = ["signed-proof/valid-basic", "signed-proof/tampered-signature"];
   vectors.sort((a, b) => Number(examples.includes(b.id)) - Number(examples.includes(a.id)));
   const params = new URLSearchParams(location.search);

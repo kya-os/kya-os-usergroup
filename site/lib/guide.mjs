@@ -1,6 +1,6 @@
 import { esc, selectField, externalIcon } from "./html.mjs";
 import { CHECK_KEY } from "./snippets.mjs";
-import { MCP_REPO_URL } from "./constants.mjs";
+import { MCP_REPO_URL, STARTER_URL } from "./constants.mjs";
 import { catalog, source, tierOptions, vectorBase } from "./suite.mjs";
 
 const tree = `${MCP_REPO_URL}/tree/${catalog.commit}/conformance/vectors`;
@@ -44,6 +44,11 @@ export function adapter() {
     <p class="intro">First, get the reference results for <a href="/conformance/?tier=core&amp;category=did-key-resolution#vectors">three Core cases</a>. Run this from the DIF repository root.</p>
     <pre class="one-line">pnpm run conformance --tier core --category did-key-resolution</pre>
     <p class="intro">Your code should resolve the valid Ed25519 key and reject the malformed key and the wrong DID method. Compare your results with the reference run.</p>
+    <details class="fold">
+      <summary>Test the four authority examples</summary>
+      <p>Connect your verifier to the <a href="${STARTER_URL}">registry starter</a>. Implement <code>verifyDelegationChain</code> and <code>verifyStatusList</code> in <code>src/adapter.ts</code>, then run <code>npm run conformance -- --tier core</code>.</p>
+      <p>In the <a href="/conformance/?tier=core&amp;category=delegation-chain#vectors">delegation tests</a>, accept the narrower read grant. Reject the admin grant and the tampered signature. In the <a href="/conformance/?tier=core&amp;q=revoked-credential#vectors">revocation test</a>, reject the grant even though its signature is valid.</p>
+    </details>
     <details class="fold">
       <summary>Try your own TypeScript resolver</summary>
       <p>In <code>my-resolver.ts</code>, export a function named <code>acceptsDidKey</code> that calls your resolver. Return <code>true</code> for a usable Ed25519 key and <code>false</code> for rejected input. Save the following as <code>check-key.ts</code> beside it at the repository&nbsp;root.</p>

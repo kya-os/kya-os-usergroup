@@ -2,7 +2,7 @@
 
 The community hub for [KYA-OS](https://kya-os.org), the open protocol for verifiable AI-agent identity, delegation, and proof, donated to the [Decentralized Identity Foundation](https://identity.foundation) (DIF).
 
-Try a signature check on [Builders](https://builders.kya-os.org/) and run the Core suite locally. [Explore the vectors](https://builders.kya-os.org/conformance/#vectors) to compare your own verifier with the expected decisions. Listing a project and submitting a claim are optional.
+Explore delegated access on [Builders](https://builders.kya-os.org/) and run the Core suite locally. [Explore the vectors](https://builders.kya-os.org/conformance/#vectors) to compare your own verifier with the expected decisions. Listing a project and submitting a claim are optional.
 
 ## Run the site
 
@@ -21,7 +21,7 @@ The site renders as seven pages at **builders.kya-os.org**:
 
 | Page | What it shows | Backed by |
 | --- | --- | --- |
-| `/` | Check two Ed25519 signatures in the browser, pick a test scope and copy a reference run | `site/assets/vectors.json` |
+| `/` | Check four delegation examples in the browser, pick a test scope and copy a reference run | `site/assets/authority.json` and `site/assets/vectors.json` |
 | `/builders/` | Browse projects, inspect evidence and prepare a registry entry | `registry/builders/` |
 | `/conformance/` | Search Core or Adversarial cases, compare implementations and prepare a claim | DIF index and `registry/builders/` |
 | `/verify/` | The audit-trail checker: load a KYA-OS replay bundle, its verification policy and the signers' keys, and the protocol's reference verifier (`@kya-os/mcp`, vendored byte for byte from npm) checks it in the browser, nothing uploaded; plus the same check as a `kya-audit` command and what each report dimension means | `site/assets/vendor/` + `site/assets/verify-samples/` |
@@ -31,7 +31,7 @@ The site renders as seven pages at **builders.kya-os.org**:
 
 The design language is the KYA-OS Builders Site handoff: `#0a0a0a` canvas with a fixed dot grid, Space Grotesk display, JetBrains Mono micro-labels, `#00ff88` signal green, and seeded "signed proof" waveforms - computed at BUILD TIME (`site/lib/waveform.mjs`, the same FNV-1a/LCG math as Checkpoint's proof-waveform, emitted as static SVG).
 Where an entry has a credential, its wave is seeded by that credential's signature (`proof.proofValue`), so the wave is the credential's signature fingerprint: the directory row and the `/badge/<slug>.svg` you embed draw the same bars, and a reissued credential redraws them.
-The overview and conformance routes load `onboarding.css` alongside `tokens.css` and `hub.css`. Without JavaScript, the commands, source links, adapter guide and credential evidence remain available. The original and altered signatures are public Core fixtures. The overview checks only their Ed25519 signatures using Web Crypto. The trace is illustrative.
+The overview and conformance routes load `onboarding.css` alongside `tokens.css` and `hub.css`. Without JavaScript, the commands, source links, adapter guide and credential evidence remain available. The overview uses four fixed Core examples. It verifies Ed25519 signatures with Web Crypto, checks a two-hop delegation against its parent permissions and reads a signed revocation list from the fixture. Keys come from the pinned DID documents. These checks illustrate the examples only. They do not fetch current status or enforce permissions on a running agent. The trace is illustrative.
 The inline script is sha256-pinned in the CSP (`script-src 'self' 'sha256-...'`), and build assertions fail if script and policy drift or if any `dist/ui/` module is not a byte copy of its committed source.
 The one other inline element is the `/verify/` page's import map, which points the bare specifiers the verifier imports (`@kya-os/mcp/audit`, `jose`, `zod`, ...) at the vendored files under `/vendor/`; it is pinned by a second CSP hash, and the build fails if it drifts from `site/assets/vendor/manifest.json`.
 Typography is self-hosted: the two brand faces (Space Grotesk, JetBrains Mono) ship as committed variable woff2 files under `site/assets/fonts/` with their OFL licenses, copied to `/fonts/` at build time.
@@ -49,7 +49,7 @@ node scripts/index-vectors.mjs /path/to/kya-os-mcp
 npm test
 ```
 
-The generator reads committed blobs, checks file digests and both suite hashes, and verifies the demo signatures. Review the release, counts, example decisions, source links and commands before updating the catalog checksum and expectations in `scripts/__tests__/onboarding.test.mjs`. Run the commands from the rendered page against a clean checkout. The site build itself is offline.
+The generator reads committed blobs, checks file digests and both suite hashes, and verifies the signed homepage examples. Check the release, counts, example decisions, source links and commands before updating the checksums and expectations in `scripts/__tests__/authority.test.mjs` and `scripts/__tests__/onboarding.test.mjs`. Run the commands from the rendered page against a clean checkout. The site build itself is offline.
 
 ## What lives here
 

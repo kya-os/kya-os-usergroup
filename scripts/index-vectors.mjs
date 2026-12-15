@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { PIN } from "../conformance/starter/scripts/pin.mjs";
+import { AUTHORITY_SCENARIOS } from "../site/lib/constants.mjs";
+import { verifyAuthority } from "../site/lib/authority.mjs";
 import { canonicalize } from "./lib/jcs.mjs";
 
 const repo = process.argv[2];
@@ -88,6 +90,37 @@ const samples = ["signed-proof/valid-basic", "signed-proof/tampered-signature"].
   return { id, jws, publicKeyJwk };
 });
 
+// For the four fixed examples, resolve each public key from the pinned DID
+// document here. The browser checks the exact signed bytes and reads the
+// permissions from those bytes. Never send expected decisions to the verifier.
+function envelope(document, documents) {
+  const { proof, ...body } = document;
+  const did = documents[body.issuer];
+  assert.equal(did.id, body.issuer);
+  assert.equal(proof.type, "Ed25519Signature2020");
+  assert.equal(proof.proofPurpose, "assertionMethod");
+  assert(did.assertionMethod.includes(proof.verificationMethod));
+  const method = did.verificationMethod.find((key) => key.id === proof.verificationMethod);
+  assert.equal(method.controller, body.issuer);
+  const jwk = method.publicKeyJwk;
+  assert(jwk.kty === "OKP" && jwk.crv === "Ed25519" && !("d" in jwk));
+  return { message: canonicalize(body), key: jwk.x, signature: proof.proofValue };
+}
+
+const examples = {};
+for (const [, id] of AUTHORITY_SCENARIOS) {
+  assert(coreIds.has(id), `Missing Core example: ${id}`);
+  const { input, expected } = byId.get(id);
+  const { serverDid, didDocuments, leaf, ancestors = [], credential, statusLists } = input;
+  assert(ancestors.length <= 1);
+  const example = { serverDid, grant: envelope(leaf ?? credential, didDocuments) };
+  if (ancestors.length) example.parent = envelope(ancestors[0], didDocuments);
+  if (credential) example.list = envelope(statusLists[credential.credentialStatus.statusListCredential], didDocuments);
+  const result = await verifyAuthority(example);
+  assert.equal(result === "allowed" ? "pass" : "fail", expected, id);
+  examples[id] = example;
+}
+
 // Reference overlays may add expectations to an existing case or add a
 // whole case. Only the latter increases the optional run's count.
 const referenceFiles = git("ls-tree", "--name-only", `${commit}:conformance/reference`)
@@ -106,5 +139,6 @@ const index = {
   release, commit, suiteVersion, vectorSetHash, coreVectorSetHash,
   coreVectorCount, adversarialVectorCount, vectorCount, referenceInclusiveCount: referenceIds.size, vectors, samples,
 };
+writeFileSync(new URL("../site/assets/authority.json", import.meta.url), JSON.stringify(examples, null, 2) + "\n");
 writeFileSync(new URL("../site/assets/vectors.json", import.meta.url), JSON.stringify(index) + "\n");
 console.log(`Indexed suite ${suiteVersion} from ${release}: ${coreVectorCount} Core + ${adversarialVectorCount} Adversarial = ${vectorCount}.`);

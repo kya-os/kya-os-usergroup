@@ -68,6 +68,6 @@ export function quickstart(home = false) {
       ${tiers.map(terminal).join("\n")}
     </div>
     ${coverageBreakdown()}
-    ${home ? `<div class="after-run"><a href="/conformance/#adapter">Test your own implementation &rarr;</a><a href="/conformance/#how-verification-works">Submit a registry claim &rarr;</a></div>` : ""}
+    ${home ? `<div class="after-run"><a href="/conformance/#vectors">Browse vectors &rarr;</a><a href="/conformance/#how-verification-works">Submit a registry claim &rarr;</a></div>` : ""}
   </section>`;
 }

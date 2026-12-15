@@ -15,7 +15,6 @@ import { sectionDirectory } from "../../site/lib/sections.mjs";
 import { guideHeader } from "../../site/lib/guide.mjs";
 import { codeBlock } from "../../site/lib/highlight.mjs";
 import { AUDIT_VERIFY_CLI, snippetText } from "../../site/lib/snippets.mjs";
-import { signatureDemo } from "../../site/lib/home-sections.mjs";
 
 test("the explorer and registry use the same reviewed DIF release", () => {
   const bytes = readFileSync(new URL("../../site/assets/vectors.json", import.meta.url));
@@ -78,10 +77,7 @@ test("the audit CLI highlights shell tokens and keeps plain text for copy", () =
   assert.ok(html.includes(`hidden aria-hidden="true">${snippetText(AUDIT_VERIFY_CLI)}</pre>`));
 });
 
-test("only the first signature byte changes and the page ships no unmeasured verdict", () => {
-  const html = signatureDemo();
-  assert.doesNotMatch(html.split('<div class="plot">')[0], />[^<]*Ed25519/);
-  assert.doesNotMatch(html, /data-valid=|Signature (in)?valid/);
+test("only the first signature byte changes in the signed-proof pair", () => {
   const signatures = catalog.samples.map(({ jws, publicKeyJwk, id }) => {
     const [header, payload, encoded] = jws.split(".");
     const sig = Buffer.from(encoded, "base64url");
@@ -89,7 +85,6 @@ test("only the first signature byte changes and the page ships no unmeasured ver
     const vector = catalog.vectors.find((v) => v.id === id);
     assert.equal(vector.tier, "core");
     assert.equal(verify(null, Buffer.from(`${header}.${payload}`), key, sig), vector.expected === "pass");
-    assert.ok(html.includes(`data-jws="${jws}" data-key="${publicKeyJwk.x}"`));
     return sig;
   });
   const [first, second] = catalog.samples;

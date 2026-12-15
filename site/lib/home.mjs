@@ -1,7 +1,7 @@
 import { CONSENT_GUIDE_URL, CONTEXT7_EXAMPLE_URL, DOCS_QUICKSTART_URL, MIGRATE_README_URL } from "./constants.mjs";
 import { externalIcon } from "./html.mjs";
 import { codeBlock } from "./highlight.mjs";
-import { signatureDemo } from "./home-sections.mjs";
+import { authorityDemo } from "./home-sections.mjs";
 import { quickstart } from "./quickstart.mjs";
 import { MIGRATE_AFTER, MIGRATE_BEFORE } from "./snippets.mjs";
 import { catalog } from "./suite.mjs";
@@ -12,14 +12,14 @@ function hero() {
   return `<header class="welcome">
     <div>
       <div class="eyebrow">KYA-OS Builders</div>
-      <h1>Verify an agent’s<br />signature<span>.</span></h1>
-      <p>KYA-OS lets you check an AI agent’s identity, permissions and actions. See how one changed byte affects a signed proof, then run the ${catalog.coreVectorCount} Core tests.</p>
+      <h1>Verify an agent’s<br />authority<span>.</span></h1>
+      <p>Build a verifier that checks who granted access, what permissions were delegated, and whether that access has been revoked.</p>
       <div class="actions">
-        <a class="primary" href="#quickstart">Run Core locally ${arrow}</a>
-        <a href="/conformance/#vectors">Browse vectors ${arrow}</a>
+        <a class="primary" href="#quickstart">Run ${catalog.coreVectorCount} Core tests ${arrow}</a>
+        <a href="/conformance/#adapter">Test your own verifier ${arrow}</a>
       </div>
     </div>
-    ${signatureDemo()}
+    ${authorityDemo()}
   </header>`;
 }
 

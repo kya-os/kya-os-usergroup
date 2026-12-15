@@ -24,6 +24,7 @@ export const PAGE_MODULES = {
   "verify/index.html": ["verify.js"],
 };
 export const COPIED_MODULES = {
+  "authority.js": "site/lib/authority.mjs",
   "audit-dimensions.js": "scripts/lib/audit-dimensions.mjs",
   "builder-entry.js": "scripts/lib/builder-entry.mjs",
   "waveform.js": "site/lib/waveform.mjs",

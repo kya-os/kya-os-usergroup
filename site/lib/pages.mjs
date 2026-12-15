@@ -54,7 +54,7 @@ function contentPage({ title, description, path, hero, sections, modules, still 
   });
 }
 
-/** The overview starts with a signature check and the Core quickstart. */
+/** The overview starts with the authority demo and the Core quickstart. */
 export function renderLandingHtml({ rendered, interopSorted, verdicts }) {
   return pageShell({
     title: TITLE,
