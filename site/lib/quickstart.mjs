@@ -3,8 +3,8 @@ import { catalog, commands, manifest, tiers } from "./suite.mjs";
 
 // Link to the twelve DIF categories with labels that describe the behavior.
 const topics = {
-  "signed-proof": "Signed tool responses",
-  "card-proof": "Signed requests",
+  "signed-proof": "Signed requests and responses",
+  "card-proof": "Proof of key possession",
   "delegation-chain": "Delegated permissions",
   "status-list": "Revocation and suspension",
   "entity-card": "Entity Cards and attestations",

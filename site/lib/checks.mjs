@@ -172,6 +172,7 @@ export function assertHomePolish(pages) {
   const landing = pages["index.html"];
   assertBuild(landing.includes(`href="#quickstart">Run ${SUITE.coreVectorCount} Core tests`), "Core action must match the pinned count");
   assertBuild(landing.includes('href="/conformance/#adapter">Test your own verifier'), "missing verifier guide action");
+  assertBuild(landing.includes('<a href="/verify/">anyone can verify</a>'), "the homepage audit trail must link to the audit verifier");
   for (const href of ["#quickstart", "/conformance/#vectors", "/conformance/#adapter", "/conformance/#how-verification-works"]) {
     assertBuild(landing.includes(`href="${href}"`), `missing onboarding link ${href}`);
   }
