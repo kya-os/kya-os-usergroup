@@ -5,6 +5,17 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLAIM_TYPE, isPublicHttpsUrl, repositoryUrl, validateCoverage } from '../scripts/coverage.mjs';
+import { HARNESS } from '../scripts/pin.mjs';
+import { assertEveryPythonModulePinned } from '../scripts/verify-suite.mjs';
+
+test('a release cannot add unpinned Python modules beside verify.py', () => {
+  const files = Object.keys(HARNESS).map((name) => ({ type: 'file', name }));
+  assertEveryPythonModulePinned([...files, { type: 'dir', name: 'vectors' }]);
+  assert.throws(() => assertEveryPythonModulePinned([...files, { type: 'file', name: 'new.py' }]), /new\.py/);
+  for (const malformed of [null, [], [null], files.filter(({ name }) => name !== 'verify.py')]) {
+    assert.throws(() => assertEveryPythonModulePinned(malformed));
+  }
+});
 
 // Two tiers share a category. Checking category names alone cannot prove it ran.
 const vectors = [

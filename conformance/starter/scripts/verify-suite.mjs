@@ -8,6 +8,20 @@ import { HARNESS, PIN } from './pin.mjs';
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+// verify.py imports sibling modules. A pin update must cover all of them.
+export function assertEveryPythonModulePinned(listing) {
+  // The Contents API caps a directory response at 1,000 entries.
+  assert.ok(Array.isArray(listing) && listing.length < 1000, 'Invalid or truncated conformance listing');
+  const modules = [];
+  for (const item of listing) {
+    assert.ok(typeof item?.name === 'string' && typeof item.type === 'string', 'Invalid conformance entry');
+    if (item.type === 'file' && item.name.endsWith('.py')) modules.push(item.name);
+  }
+  const missing = modules.filter((name) => !Object.hasOwn(HARNESS, name));
+  assert.ok(!missing.length, `Unpinned Python modules at ${PIN.commit}: ${missing.join(', ')}`);
+  assert.deepEqual(modules.sort(), Object.keys(HARNESS).filter((name) => name.endsWith('.py')).sort());
+}
+
 // Match the pinned DIF suite-hash.mjs recipe for committed JSON values.
 function canonical(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);

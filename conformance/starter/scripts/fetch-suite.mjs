@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HARNESS, PIN } from './pin.mjs';
-import { assertGeneratedSuite, inspectSuite, sha256 } from './verify-suite.mjs';
+import { assertEveryPythonModulePinned, assertGeneratedSuite, inspectSuite, sha256 } from './verify-suite.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const suite = join(root, 'suite');
@@ -21,7 +21,15 @@ async function download(file, digest) {
 
 async function main() {
   console.log(`Fetching ${PIN.repo} ${PIN.ref} (${PIN.commit})`);
-  // An interrupted or failed refresh must leave no stale or partial suite.
+  // Check the upstream module inventory before replacing a working cache.
+  const url = `https://api.github.com/repos/${PIN.repo}/contents/conformance?ref=${PIN.commit}`;
+  const headers = { accept: 'application/vnd.github+json' };
+  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const listing = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
+  if (!listing.ok) throw new Error(`GET conformance/ failed: ${listing.status} ${listing.statusText}`);
+  assertEveryPythonModulePinned(await listing.json());
+
+  // Never publish a partial suite.
   if (existsSync(suite)) {
     assertGeneratedSuite(suite);
     rmSync(suite, { recursive: true });
