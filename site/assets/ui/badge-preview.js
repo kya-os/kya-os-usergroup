@@ -8,7 +8,7 @@
 // fills the visitor's slug into the README embed snippet (visible spans and
 // the raw <pre> the copy button reads, together). The form ships hidden and
 // is revealed here; the build-time lockup beside it is the no-JS state.
-import { CLAIM_WAVE, claimWaveSeed } from "./builder-entry.js";
+import { CLAIM_WAVE, claimWaveSeed, directoryAnchor } from "./builder-entry.js";
 import { waveformSvg } from "./waveform.js";
 
 const form = document.getElementById("badge-preview");
@@ -19,8 +19,9 @@ function init(form) {
   const wave = byId("bp-wave");
   const seedOut = byId("bp-seed");
   const embedRaw = byId("badge-embed");
-  const embedSlugs = document.querySelectorAll("[data-embed-slug]");
-  const embedTemplate = embedRaw ? embedRaw.textContent : null;
+  const embed = document.querySelector(".embed-snippet");
+  const embedSlug = embed.querySelector("[data-embed-slug]");
+  const embedAnchor = embed.querySelector("[data-embed-anchor]");
   const placeholder = form.elements.namedItem("slug").placeholder;
 
   function render() {
@@ -34,8 +35,9 @@ function init(form) {
     const svg = new DOMParser().parseFromString(waveformSvg(seed, CLAIM_WAVE), "text/html").body.firstElementChild;
     wave.replaceChildren(document.adoptNode(svg));
     seedOut.textContent = seed;
-    for (const span of embedSlugs) span.textContent = slug;
-    if (embedRaw) embedRaw.textContent = embedTemplate.replaceAll(placeholder, slug);
+    embedSlug.textContent = slug;
+    embedAnchor.textContent = directoryAnchor(slug);
+    embedRaw.textContent = embed.textContent;
   }
 
   form.addEventListener("input", render);

@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONTEXT7_EXAMPLE_URL, PROMPTS, SUITE, LEGACY_SUITE } from "./constants.mjs";
+import { directoryAnchor } from "../../scripts/lib/builder-entry.mjs";
 import { esc } from "./html.mjs";
 import { SNIPPETS, snippetById, snippetText } from "./snippets.mjs";
 
@@ -254,7 +255,7 @@ export function assertProbeHonesty(pages, rendered, probes) {
  */
 export function assertFoundingCohort(buildersHtml, rendered) {
   for (const entry of rendered) {
-    const start = buildersHtml.indexOf(`id="${entry.slug}"`);
+    const start = buildersHtml.indexOf(`id="${directoryAnchor(entry.slug)}"`);
     assertBuild(start !== -1, `no directory row found for "${entry.slug}"`);
     const row = buildersHtml.slice(start, buildersHtml.indexOf("</details>", start));
   }

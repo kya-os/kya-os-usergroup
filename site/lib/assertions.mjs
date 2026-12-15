@@ -24,6 +24,7 @@ import { REPO_URL, SUITE, TEMPLATE_SLUG } from "./constants.mjs";
 import { assertBadges } from "./badge-checks.mjs";
 import { assertCredentialArtifacts } from "./credential-checks.mjs";
 import { withConformance } from "./data.mjs";
+import { directoryAnchor } from "../../scripts/lib/builder-entry.mjs";
 import { esc } from "./html.mjs";
 import {
   assertAnimGating,
@@ -226,10 +227,12 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   // matrix every rail; every standards row shows its listedAt date so
   // freshness is auditable on-page.
   const buildersHtml = pages["builders/index.html"];
+  const ids = [...buildersHtml.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+  assertBuild(new Set(ids).size === ids.length, "Duplicate directory anchor");
   const standardsHtml = pages["standards/index.html"];
   for (const entry of rendered) {
     assertBuild(buildersHtml.includes(esc(entry.name)), `dist/builders/index.html does not list "${entry.name}"`);
-    assertBuild(buildersHtml.includes(`id="${esc(entry.slug)}"`), `dist/builders/index.html has no anchor for "${entry.slug}"`);
+    assertBuild(buildersHtml.includes(`id="${esc(directoryAnchor(entry.slug))}"`), `dist/builders/index.html has no anchor for "${entry.slug}"`);
   }
   for (const entry of interopSorted) {
     assertBuild(standardsHtml.includes(`id="std-${entry.slug}"`), `dist/standards/index.html does not list standard "${entry.slug}"`);
@@ -268,7 +271,7 @@ export function runRenderChecks({ distDir, rendered, interopSorted, probes, cred
   // The implementations table lists every claim.
   for (const entry of conformanceEntries) {
     assertBuild(
-      pages["conformance/index.html"].includes(`href="/builders/#${esc(entry.slug)}"`),
+      pages["conformance/index.html"].includes(`href="/builders/#${esc(directoryAnchor(entry.slug))}"`),
       `dist/conformance/index.html does not list the "${entry.slug}" claim`,
     );
   }

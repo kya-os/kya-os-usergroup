@@ -1,6 +1,6 @@
 // Registry claims use the starter pin and retain their original subset labels.
 // The separate DIF quickstart and adapter guide are assembled in pages.mjs.
-import { CLAIM_WAVE, claimWaveSeed } from "../../scripts/lib/builder-entry.mjs";
+import { CLAIM_WAVE, claimWaveSeed, directoryAnchor } from "../../scripts/lib/builder-entry.mjs";
 import { CONFORMANCE_LEVELS } from "../../scripts/lib/registry-enums.mjs";
 import { BADGE_WORKER_DOC_URL, CONFORMANCE_MD_URL, MCP_REPO_URL, SUITE, STARTER_URL, REPO_URL, SUBMISSION_ISSUE_URL } from "./constants.mjs";
 import { conformanceLabel, conformanceLevelUrl, levelUrl, withConformance } from "./data.mjs";
@@ -29,9 +29,10 @@ const brandCell = (size) =>
  * button reads, and the button - the copy-prompt pattern.
  */
 function embedBlock() {
-  const slugSpan = `<span class="hl" data-embed-slug>${BADGE_EMBED_SLUG}</span>`;
+  const [before, middle, after] = esc(snippetText(BADGE_EMBED)).split(BADGE_EMBED_SLUG);
+  const slot = (name) => `<span class="hl" data-embed-${name}>${BADGE_EMBED_SLUG}</span>`;
   return `<div class="code-wrap embed-wrap">
-          <div class="embed-snippet" data-snippet="${BADGE_EMBED.id}">${esc(snippetText(BADGE_EMBED)).split(BADGE_EMBED_SLUG).join(slugSpan)}</div>
+          <div class="embed-snippet" data-snippet="${BADGE_EMBED.id}">${before}${slot("slug")}${middle}${slot("anchor")}${after}</div>
           <pre id="${BADGE_EMBED.id}" hidden aria-hidden="true">${esc(snippetText(BADGE_EMBED))}</pre>
           <button type="button" class="copy-code" data-copy-target="${BADGE_EMBED.id}" hidden>[ copy ]</button>
         </div>`;
@@ -164,7 +165,7 @@ function implementationRow(entry, verdicts) {
   const links = [entry.repo ? `<a href="${esc(entry.repo)}">Repo ${externalIcon}</a>` : `<a href="${esc(entry.homepage)}">Site ${externalIcon}</a>`];
   if (c.attestationUrl) links.push(`<a href="${esc(c.attestationUrl)}">Credential ${externalIcon}</a>`);
   return `        <tr>
-          <td class="iname"><a href="/builders/#${esc(entry.slug)}">${esc(entry.name)}</a></td>
+          <td class="iname"><a href="/builders/#${esc(directoryAnchor(entry.slug))}">${esc(entry.name)}</a></td>
           <td class="iclaim">${coverageCell(c)}</td>
           <td class="isuite">${esc(c.suiteVersion)}</td>
           <td class="ibadge">${badgeCell(entry, verdicts.get(entry.slug))}</td>

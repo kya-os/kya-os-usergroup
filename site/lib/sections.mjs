@@ -12,7 +12,7 @@
  * fully functional without JavaScript.
  */
 import { DEMO_MCP_URL, PLAYGROUND_URL, REVOKED_TREE_URL } from "./constants.mjs";
-import { CLAIM_WAVE, claimWaveSeed, tierLabel } from "../../scripts/lib/builder-entry.mjs";
+import { CLAIM_WAVE, claimWaveSeed, directoryAnchor, tierLabel } from "../../scripts/lib/builder-entry.mjs";
 import { conformanceLabel, conformanceLevelUrl, directorySorted, projectDependencies } from "./data.mjs";
 import { conformanceStatusChip, esc } from "./html.mjs";
 import { KINDS } from "../../scripts/lib/registry-enums.mjs";
@@ -205,7 +205,7 @@ function directoryRow(entry, probes, verdicts) {
   // the claim itself while the entry carries no credential.
   const waveSeed = verdict?.waveSeed ?? (c && claimWaveSeed(entry.slug, c));
   const cell = claimCell(c, verdict, waveSeed, state);
-  return `      <details class="drow k-${esc(entry.kind)}" id="${esc(entry.slug)}">
+  return `      <details class="drow k-${esc(entry.kind)}" data-slug="${esc(entry.slug)}" id="${esc(directoryAnchor(entry.slug))}">
         <summary class="dgrid">
           <span class="dname">${rowMark(entry)}<span class="dname-text"><span class="dtitle">${esc(entry.name)}</span><span class="dtype">${esc(entry.kind)}</span></span></span>
           <span class="dwhat">${esc(entry.description)}</span>
@@ -276,7 +276,7 @@ export function builderHero(rendered, verdicts) {
   const signatures = verified
     .map((entry) => {
       const verdict = verdicts.get(entry.slug);
-      return `      <a class="hsig" href="#${esc(entry.slug)}">
+      return `      <a class="hsig" href="#${esc(directoryAnchor(entry.slug))}">
         <span class="hsig-wave tone-signal">${waveformSvg(verdict.waveSeed, HERO_WAVE)}</span>
         <span class="hsig-meta"><span class="hsig-name">${esc(entry.name)}</span><span class="hsig-claim">${esc(compactClaim(entry.conformance))} <code>${esc(verdict.id32.slice(0, 8))}</code></span></span>
       </a>`;

@@ -1,5 +1,5 @@
 // Prepare a listing locally. Nothing is submitted from this page.
-import { builderEntryErrors, DESCRIPTION_MAX, isHttpsUrl, listingIssueUrl, newEntryUrl, projectSlug } from "./builder-entry.js";
+import { builderEntryErrors, directoryAnchor, DESCRIPTION_MAX, isHttpsUrl, listingIssueUrl, newEntryUrl, projectSlug } from "./builder-entry.js";
 import * as vocab from "./registry-enums.js";
 
 const form = document.getElementById("entry-builder");
@@ -11,9 +11,9 @@ function init(form) {
   const text = (name) => control(name).value.trim();
   const checked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((el) => el.value);
   const interopSlugs = new Set(vocab.INTEROP_RAILS.map(({ slug }) => slug));
-  // The page already carries every visible builder as an anchor. CI still
-  // checks both registries again in case another listing merged since then.
-  const reserved = new Set([...interopSlugs, form.dataset.template, ...[...document.querySelectorAll("[id]")].map((el) => el.id)]);
+  // Compare only registry slugs. Page controls can share a project's name.
+  const reserved = new Set([...interopSlugs, form.dataset.template]);
+  for (const row of document.querySelectorAll(".drow[data-slug]")) reserved.add(row.dataset.slug);
   const preview = byId("preview");
   const download = byId("download");
   const copy = form.querySelector("[data-copy-target]");
@@ -78,7 +78,7 @@ function init(form) {
     byId("summary").textContent = entry.description || "Your description will appear here.";
     byId("domain").hidden = problems.has("homepage");
     byId("domain").textContent = problems.has("homepage") ? "" : new URL(entry.homepage).host;
-    byId("anchor").textContent = entry.slug || "your-project";
+    byId("anchor").textContent = directoryAnchor(entry.slug || "your-project");
     byId("filename").textContent = (entry.slug || "your-project") + ".json";
     byId("desc-count").textContent = `${control("description").value.length}/${DESCRIPTION_MAX}`;
     byId("standards-count").textContent = entry.standards ? `(${entry.standards.length} selected)` : "";

@@ -80,6 +80,15 @@ export function newEntryUrl(repoUrl, entry) {
   return `${repoUrl}/new/main/registry/builders?filename=${entry.slug}.json&value=${value}`;
 }
 
+// Keep existing directory links. Page controls and sections also have IDs,
+// so use a distinct fragment for projects that share their names or prefixes.
+// A colon cannot appear in a registry slug.
+export function directoryAnchor(slug) {
+  const pageId = /^(?:main|submit|build-entry|nav-toggle|theme-toggle|prompt-join-registry)$/;
+  const control = /^(?:entry|hint|error|verify|f)-/;
+  return pageId.test(slug) || control.test(slug) ? `project:${slug}` : slug;
+}
+
 export function projectSlug(name) {
   return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");

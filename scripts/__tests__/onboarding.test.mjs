@@ -6,7 +6,7 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as vocab from "../lib/registry-enums.mjs";
 import { renderBuildersJson } from "../../site/lib/data.mjs";
-import { builderEntryErrors, listingIssueUrl, newEntryUrl, projectSlug } from "../lib/builder-entry.mjs";
+import { builderEntryErrors, directoryAnchor, listingIssueUrl, newEntryUrl, projectSlug } from "../lib/builder-entry.mjs";
 import { sectionEntryBuilder } from "../../site/lib/entry-builder.mjs";
 import { ENTRY_TEMPLATE, REPO_URL, SUITE, STARTER_URL } from "../../site/lib/constants.mjs";
 import { catalog, commands } from "../../site/lib/suite.mjs";
@@ -127,6 +127,16 @@ test("subset rows keep the scope visible and list categories and evidence on exp
     assert.ok(panel.includes(`<li>${category}</li>`));
   }
   assert.ok(panel.includes(entry.conformance.evidenceUrl));
+});
+
+test("directory links preserve ordinary slugs and distinguish page controls", () => {
+  assert.equal(directoryAnchor("kya-os-mcp"), "kya-os-mcp");
+  for (const slug of ["submit", "build-entry", "entry-preview", "f-all", "verify-example"]) {
+    const entry = { ...ENTRY_TEMPLATE, slug, name: slug };
+    const html = sectionDirectory([entry], null, new Map());
+    assert.ok(html.includes(`data-slug="${slug}" id="project:${slug}"`));
+    assert.equal(directoryAnchor(slug), `project:${slug}`);
+  }
 });
 
 test("a project with private source can use just a public homepage and no dependencies", () => {
